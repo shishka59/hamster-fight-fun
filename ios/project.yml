@@ -1,0 +1,33 @@
+name: IronPawArena
+options:
+  bundleIdPrefix: com.ironpaw
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    PRODUCT_NAME: IronPawArena
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "2"
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  IronPawArena:
+    type: application
+    platform: iOS
+    sources:
+      - path: IronPawArena
+      - path: ../web
+        type: folder
+        buildPhase: resources
+    info:
+      path: IronPawArena/Info.plist
+      properties:
+        CFBundleDisplayName: "Golden Capy"
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: false

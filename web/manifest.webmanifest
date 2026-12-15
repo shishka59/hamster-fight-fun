@@ -1,0 +1,24 @@
+{
+  "name": "Орден Золотой Капибары: Арена",
+  "short_name": "Golden Capy",
+  "description": "Фэнтези RPG-арена (v2) + Кибер-Арена (v1): 999 уровень, Золотая Капибара и клан ботов #1",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1d140c",
+  "theme_color": "#3c2614",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

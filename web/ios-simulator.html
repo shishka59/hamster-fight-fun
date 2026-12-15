@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iOS Simulator — Золотая Капибара (v2) & Кибер-Арена (v1)</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 20%, #2b2118 0%, #0d0b09 78%);
+      color: #f8eedc;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .sim-toolbar {
+      flex: 0 0 auto;
+      margin-top: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(29, 20, 12, 0.9);
+      border: 1px solid rgba(212, 166, 74, 0.35);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      backdrop-filter: blur(12px);
+      z-index: 20;
+      font-size: 12px;
+    }
+
+    .divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.16);
+      margin: 0 4px;
+    }
+
+    .sim-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: #2c1e12;
+      color: #e7d8c1;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sim-btn.active {
+      background: linear-gradient(180deg, #f3d46b, #c99626);
+      border-color: #fef08a;
+      color: #291805;
+    }
+
+    .sim-btn.ver-active {
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      border-color: #7dd3fc;
+      color: #ffffff;
+    }
+
+    .sim-stage {
+      flex: 1 1 auto;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      padding: 10px;
+    }
+
+    .iphone-bezel {
+      position: relative;
+      width: 1060px;
+      height: 590px;
+      padding: 12px;
+      border-radius: 48px;
+      background: linear-gradient(145deg, #574c3f 0%, #26201a 48%, #3f352b 100%);
+      box-shadow:
+        0 0 0 2px #8a7963,
+        0 0 0 5px #14100c,
+        0 28px 68px rgba(0, 0, 0, 0.8);
+      transform-origin: center center;
+      transition: width 0.2s ease, height 0.2s ease;
+    }
+
+    .iphone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 38px;
+      background: #140e08;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border: 2px solid #090604;
+    }
+
+    .app-viewport {
+      flex: 1 1 auto;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #140e08;
+    }
+
+    .ios-home-bar-zone {
+      position: absolute;
+      bottom: 3px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .ios-home-indicator {
+      width: 138px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div class="sim-toolbar">
+    <button class="sim-btn ver-btn ver-active" data-src="./index.html" data-orient="landscape" type="button">🦫 v2: Рыцарь и Золотая Капибара</button>
+    <button class="sim-btn ver-btn" data-src="./v1-cyber/index.html" data-orient="portrait" type="button">⚡ v1: Кибер-Арена (сохранённая)</button>
+    <div class="divider"></div>
+    <button class="sim-btn size-btn active" data-w="1060" data-h="590" type="button">📱 iPhone Альбомная</button>
+    <button class="sim-btn size-btn" data-w="420" data-h="870" type="button">📱 iPhone Портретная</button>
+    <button class="sim-btn" id="btn-reload" type="button">↻ Обновить</button>
+  </div>
+
+  <div class="sim-stage" id="sim-stage">
+    <div class="iphone-bezel" id="bezel">
+      <div class="iphone-screen">
+        <iframe class="app-viewport" id="app-frame" src="./index.html" title="iOS Game Viewport"></iframe>
+        <div class="ios-home-bar-zone">
+          <div class="ios-home-indicator"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const bezel = document.getElementById('bezel');
+    const stage = document.getElementById('sim-stage');
+    const frame = document.getElementById('app-frame');
+    let targetW = 1060;
+    let targetH = 590;
+
+    function fitDevice() {
+      const availW = stage.clientWidth - 24;
+      const availH = stage.clientHeight - 20;
+      const scale = Math.min(1, availW / targetW, availH / targetH);
+      bezel.style.width = targetW + 'px';
+      bezel.style.height = targetH + 'px';
+      bezel.style.transform = `scale(${scale.toFixed(3)})`;
+    }
+
+    window.addEventListener('resize', fitDevice);
+    fitDevice();
+
+    document.querySelectorAll('.size-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.size-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        targetW = Number(btn.dataset.w);
+        targetH = Number(btn.dataset.h);
+        fitDevice();
+      });
+    });
+
+    document.querySelectorAll('.ver-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.ver-btn').forEach((b) => b.classList.toggle('ver-active', b === btn));
+        frame.src = btn.dataset.src;
+        if (btn.dataset.orient === 'portrait') {
+          document.querySelector('.size-btn[data-w="420"]').click();
+        } else {
+          document.querySelector('.size-btn[data-w="1060"]').click();
+        }
+      });
+    });
+
+    document.getElementById('btn-reload').addEventListener('click', () => {
+      frame.contentWindow.location.reload();
+    });
+  </script>
+</body>
+</html>
