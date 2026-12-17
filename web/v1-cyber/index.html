@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Iron Paw v1" />
+  <meta name="theme-color" content="#0b0e17" />
+  <title>Железная Лапа: Кибер-Арена (v1)</title>
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="../icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud">
+      <div class="hud-left">
+        <div class="level-pill" id="hud-level-btn" title="Открыть профиль бойца">
+          <span class="level-crown">👑</span>
+          <span id="hud-level">УР. 999</span>
+        </div>
+        <div class="power-pill">
+          <span class="power-icon">⚡</span>
+          <span id="hud-power">0</span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <div class="currency-pill coins">
+          <span>🪙</span>
+          <span id="hud-coins">0</span>
+        </div>
+        <div class="currency-pill gems">
+          <span>💎</span>
+          <span id="hud-gems">0</span>
+        </div>
+        <button id="sound-toggle" class="icon-btn" type="button" aria-label="Звук">🔊</button>
+      </div>
+    </header>
+
+    <main class="screens">
+      <section id="tab-arena" class="screen active">
+        <div class="league-bar" id="league-bar">
+          <button class="league-chip" data-league="street" type="button">🥊 Улица</button>
+          <button class="league-chip active" data-league="cyber" type="button">🤖 Кибер-лига</button>
+          <button class="league-chip" data-league="titans" type="button">🔥 Титаны</button>
+          <button class="league-chip" data-league="tower" type="button">🏯 Башня <span id="tower-floor-badge">#1</span></button>
+        </div>
+
+        <div class="arena-card">
+          <div class="arena-header">
+            <div class="fighter-meta hero-meta">
+              <div class="meta-name-row">
+                <span class="fighter-name">Кибер-Хомяк</span>
+                <span class="mini-lvl" id="arena-hero-lvl">999</span>
+              </div>
+              <div class="hp-bar-wrap">
+                <div class="hp-bar hero-hp" id="hero-hp-bar"></div>
+                <div class="shield-bar" id="hero-shield-bar"></div>
+                <span class="hp-text" id="hero-hp-text">100 / 100</span>
+              </div>
+            </div>
+
+            <div class="vs-badge" id="streak-badge">VS</div>
+
+            <div class="fighter-meta bot-meta">
+              <div class="meta-name-row right">
+                <span class="mini-lvl bot-lvl" id="arena-bot-lvl">850</span>
+                <span class="fighter-name" id="arena-bot-name">MK-9 Крушитель</span>
+              </div>
+              <div class="hp-bar-wrap">
+                <div class="hp-bar bot-hp" id="bot-hp-bar"></div>
+                <span class="hp-text" id="bot-hp-text">100 / 100</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="arena-stage" id="arena-stage">
+            <div class="arena-glow"></div>
+            <div class="arena-ring-floor"></div>
+            <div class="fighter-sprite hero-sprite" id="hero-sprite"></div>
+            <div class="fighter-sprite bot-sprite" id="bot-sprite"></div>
+            <canvas id="fx-canvas"></canvas>
+            <div class="floating-layer" id="floating-layer"></div>
+            <div class="battle-banner hidden" id="battle-banner">
+              <div class="banner-title" id="banner-title">ПОБЕДА!</div>
+              <div class="banner-reward" id="banner-reward">+25 000 🪙</div>
+            </div>
+          </div>
+
+          <div class="skills-row">
+            <button class="active-skill-btn" id="skill-thunder" type="button">
+              <span class="sk-icon">⚡</span>
+              <span class="sk-info"><strong>Удар Грома</strong><small>280% крит</small></span>
+              <div class="cd-overlay hidden" id="cd-thunder">0с</div>
+            </button>
+            <button class="active-skill-btn" id="skill-shield" type="button">
+              <span class="sk-icon">🛡️</span>
+              <span class="sk-info"><strong>Щит Титана</strong><small>+30% щит и хил</small></span>
+              <div class="cd-overlay hidden" id="cd-shield">0с</div>
+            </button>
+            <button class="active-skill-btn" id="skill-fury" type="button">
+              <span class="sk-icon">🔥</span>
+              <span class="sk-info"><strong>Шквал Лап</strong><small>4 удара подряд</small></span>
+              <div class="cd-overlay hidden" id="cd-fury">0с</div>
+            </button>
+          </div>
+
+          <div class="battle-controls">
+            <button class="primary-fight-btn" id="btn-fight" type="button">⚔️ СЛЕДУЮЩИЙ БОТ</button>
+            <button class="toggle-btn active" id="btn-auto" type="button">🤖 Авто: ВКЛ</button>
+            <button class="toggle-btn" id="btn-speed" type="button">⏩ x2</button>
+          </div>
+        </div>
+
+        <div class="arena-bottom-grid">
+          <div class="mini-record-card">
+            <div class="rec-item"><span class="rec-label">Побед над ботами</span><strong id="stat-wins">0</strong></div>
+            <div class="rec-item"><span class="rec-label">Серия побед</span><strong id="stat-streak">0 🔥</strong></div>
+            <div class="rec-item"><span class="rec-label">Макс. удар</span><strong id="stat-max-hit">0</strong></div>
+          </div>
+          <div class="combat-log" id="combat-log"></div>
+        </div>
+      </section>
+
+      <section id="tab-fighter" class="screen">
+        <div class="hero-profile-card">
+          <div class="hero-avatar-preview" id="profile-hero-preview"></div>
+          <div class="hero-profile-details">
+            <div class="rank-tag" id="hero-rank-tag">ГРАНДМАСТЕР АРЕНЫ</div>
+            <h2>Чемпион Железная Лапа</h2>
+            <div class="xp-row">
+              <span>Уровень <strong id="profile-level">999</strong></span>
+              <span id="profile-xp-text">MAX BOOST</span>
+            </div>
+            <div class="level-boost-row">
+              <button class="boost-btn" data-add-lvl="1" type="button">+1 Ур.</button>
+              <button class="boost-btn" data-add-lvl="100" type="button">+100 Ур.</button>
+              <button class="boost-btn gold" data-add-lvl="1000" type="button">⚡ +1000 Ур.</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="fighter-stats-grid"></div>
+
+        <div class="section-header">
+          <h3>Экипировка чемпиона</h3>
+          <div class="section-actions">
+            <button class="small-action-btn accent" id="btn-equip-best" type="button">⚡ Надеть лучшее</button>
+            <button class="small-action-btn" id="btn-salvage" type="button">🔨 Разобрать лишнее</button>
+          </div>
+        </div>
+
+        <div class="gear-slots-grid" id="gear-slots-grid"></div>
+
+        <div class="section-header">
+          <h3>Инвентарь (<span id="inv-count">0</span>/24)</h3>
+        </div>
+        <div class="inventory-list" id="inventory-list"></div>
+      </section>
+
+      <section id="tab-skills" class="screen">
+        <div class="panel-banner">
+          <div>
+            <h3>Дерево Боевых Имплантов</h3>
+            <p>Усиливайте базовые множители урона, брони и крита вашего бойца</p>
+          </div>
+          <button class="small-action-btn accent" id="btn-max-all-skills" type="button">🚀 +10 ко всем</button>
+        </div>
+        <div class="talents-list" id="talents-list"></div>
+      </section>
+
+      <section id="tab-forge" class="screen">
+        <div class="panel-banner forge-banner">
+          <div>
+            <h3>Кибер-Кузница и Трофеи</h3>
+            <p>Предметы масштабируются от вашего текущего уровня (<strong id="forge-lvl-label">999</strong>)!</p>
+          </div>
+          <button class="small-action-btn gold" id="btn-free-supply" type="button">🎁 Бонус Чемпиона</button>
+        </div>
+
+        <div class="chests-grid">
+          <div class="chest-card">
+            <div class="chest-visual bronze">📦</div>
+            <div class="chest-body">
+              <h4>Боевой Контейнер</h4>
+              <p>Редкая и Эпическая экипировка вашего уровня</p>
+              <div class="chest-btns">
+                <button class="chest-buy-btn" data-chest="basic" data-count="1" type="button">Открыть · 5K 🪙</button>
+                <button class="chest-buy-btn" data-chest="basic" data-count="5" type="button">x5 · 25K 🪙</button>
+              </div>
+            </div>
+          </div>
+          <div class="chest-card">
+            <div class="chest-visual epic">🧰</div>
+            <div class="chest-body">
+              <h4>Легендарный Сейф</h4>
+              <p>Высокий шанс Легендарных и Мифических вещей</p>
+              <div class="chest-btns">
+                <button class="chest-buy-btn epic" data-chest="legend" data-count="1" type="button">Открыть · 50K 🪙</button>
+                <button class="chest-buy-btn epic" data-chest="legend" data-count="5" type="button">x5 · 250K 🪙</button>
+              </div>
+            </div>
+          </div>
+          <div class="chest-card">
+            <div class="chest-visual mythic">🔮</div>
+            <div class="chest-body">
+              <h4>Ядро Титана</h4>
+              <p>Гарантированный Мифический или Титановый артефакт!</p>
+              <div class="chest-btns">
+                <button class="chest-buy-btn mythic" data-chest="titan" data-count="1" type="button">Открыть · 150 💎</button>
+                <button class="chest-buy-btn mythic" data-chest="titan" data-count="5" type="button">x5 · 700 💎</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="recent-drops-box">
+          <h3>Последние трофеи</h3>
+          <div id="recent-drops-list" class="inventory-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tab-bar">
+      <button class="tab-btn active" data-tab="arena" type="button"><span class="tab-icon">⚔️</span><span class="tab-label">Арена</span></button>
+      <button class="tab-btn" data-tab="fighter" type="button"><span class="tab-icon">🐹</span><span class="tab-label">Боец</span></button>
+      <button class="tab-btn" data-tab="skills" type="button"><span class="tab-icon">🧬</span><span class="tab-label">Навыки</span></button>
+      <button class="tab-btn" data-tab="forge" type="button"><span class="tab-icon">🎁</span><span class="tab-label">Кузница</span></button>
+    </nav>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="./game.js"></script>
+</body>
+</html>

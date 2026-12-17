@@ -5,228 +5,355 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Iron Paw v1" />
-  <meta name="theme-color" content="#0b0e17" />
-  <title>Железная Лапа: Кибер-Арена (v1)</title>
-  <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
-  <link rel="icon" type="image/png" href="../icon-192.png" />
+  <meta name="apple-mobile-web-app-title" content="Golden Capy" />
+  <meta name="theme-color" content="#3c2614" />
+  <title>Орден Золотой Капибары — Рыцарская Арена</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div id="app">
-    <header class="hud">
-      <div class="hud-left">
-        <div class="level-pill" id="hud-level-btn" title="Открыть профиль бойца">
-          <span class="level-crown">👑</span>
-          <span id="hud-level">УР. 999</span>
+    <header class="top-bar">
+      <div class="player-badge" id="btn-open-profile" title="Повысить уровень">
+        <div class="avatar-circle">
+          <span>👑</span>
+          <span class="lvl-bubble" id="hud-lvl">999</span>
         </div>
-        <div class="power-pill">
-          <span class="power-icon">⚡</span>
-          <span id="hud-power">0</span>
+        <div class="player-name-wrap">
+          <div class="player-name">Чемпион #1</div>
+          <div class="xp-track">
+            <div class="xp-fill" style="width: 100%"></div>
+            <span class="xp-label" id="hud-xp-text">MAX · Ур. 999</span>
+          </div>
         </div>
       </div>
-      <div class="hud-right">
-        <div class="currency-pill coins">
+
+      <div class="top-power-chip" id="top-power-chip">
+        <span>✊ Мощь: <strong id="hud-power">0</strong></span>
+      </div>
+
+      <div class="top-currencies">
+        <div class="res-chip energy" title="Энергия арены">
+          <span>⚡</span>
+          <span id="hud-energy">999/999</span>
+        </div>
+        <div class="res-chip emerald" title="Изумруды">
+          <span>🟢</span>
+          <span id="hud-gems">0</span>
+        </div>
+        <div class="res-chip hammer" title="Молоты кузницы">
+          <span>🔨</span>
+          <span id="hud-hammers">0</span>
+        </div>
+        <div class="res-chip gold" title="Золото">
           <span>🪙</span>
           <span id="hud-coins">0</span>
         </div>
-        <div class="currency-pill gems">
-          <span>💎</span>
-          <span id="hud-gems">0</span>
-        </div>
-        <button id="sound-toggle" class="icon-btn" type="button" aria-label="Звук">🔊</button>
+        <button class="gear-settings-btn" id="sound-toggle" type="button" aria-label="Звук">🔊</button>
       </div>
     </header>
 
-    <main class="screens">
-      <section id="tab-arena" class="screen active">
-        <div class="league-bar" id="league-bar">
-          <button class="league-chip" data-league="street" type="button">🥊 Улица</button>
-          <button class="league-chip active" data-league="cyber" type="button">🤖 Кибер-лига</button>
-          <button class="league-chip" data-league="titans" type="button">🔥 Титаны</button>
-          <button class="league-chip" data-league="tower" type="button">🏯 Башня <span id="tower-floor-badge">#1</span></button>
+    <main class="viewport">
+
+      <section id="tab-lobby" class="view active">
+        <div class="courtyard-bg">
+          <div class="castle-arch-svg" id="castle-scenery"></div>
+          <canvas id="snow-canvas"></canvas>
         </div>
 
-        <div class="arena-card">
-          <div class="arena-header">
-            <div class="fighter-meta hero-meta">
-              <div class="meta-name-row">
-                <span class="fighter-name">Кибер-Хомяк</span>
-                <span class="mini-lvl" id="arena-hero-lvl">999</span>
-              </div>
-              <div class="hp-bar-wrap">
-                <div class="hp-bar hero-hp" id="hero-hp-bar"></div>
-                <div class="shield-bar" id="hero-shield-bar"></div>
-                <span class="hp-text" id="hero-hp-text">100 / 100</span>
+        <div class="side-dock left-dock">
+          <button class="dock-btn purple" id="btn-leaderboard" type="button">
+            <span class="dock-ico">🏆</span>
+            <span class="dock-txt">ТОП #1</span>
+          </button>
+          <button class="dock-btn blue" id="btn-tournament" type="button">
+            <span class="dock-ico">🥇</span>
+            <span class="dock-txt">ТУРНИР</span>
+            <span class="dock-timer">Лига I</span>
+          </button>
+          <button class="dock-btn teal" id="btn-clan-boss" type="button">
+            <span class="dock-ico">👹</span>
+            <span class="dock-txt">БОСС КЛАНА</span>
+          </button>
+          <button class="dock-btn pink" id="btn-special-gift" type="button">
+            <span class="dock-ico">🎁</span>
+            <span class="dock-txt">БОНУС +УР</span>
+          </button>
+        </div>
+
+        <div class="side-dock right-dock">
+          <button class="dock-btn sky" id="btn-potion-buff" type="button">
+            <span class="dock-ico">🧪</span>
+            <span class="dock-txt">ЭЛИКСИР</span>
+            <span class="dock-timer">x2 УРОН</span>
+          </button>
+          <button class="dock-btn gold-tint" id="btn-go-forge" type="button">
+            <span class="dock-ico">⚒️</span>
+            <span class="dock-txt">КУЗНИЦА</span>
+          </button>
+          <button class="dock-btn cyan" id="btn-go-mining" type="button">
+            <span class="dock-ico">⛏️</span>
+            <span class="dock-txt">ШАХТА</span>
+          </button>
+          <button class="dock-btn amber" id="btn-go-inv" type="button">
+            <span class="dock-ico">🦫</span>
+            <span class="dock-txt">КАПИБАРА</span>
+          </button>
+        </div>
+
+        <div class="courtyard-stage">
+          <div class="duel-hud hidden" id="duel-hud">
+            <div class="duel-bar-box">
+              <div class="duel-name"><span>👑 Вы + Золотая Капибара</span><strong id="duel-hero-lvl">Ур. 999</strong></div>
+              <div class="duel-hp-track">
+                <div class="duel-hp-fill hero" id="duel-hero-hp"></div>
+                <span id="duel-hero-hp-txt">100%</span>
               </div>
             </div>
-
-            <div class="vs-badge" id="streak-badge">VS</div>
-
-            <div class="fighter-meta bot-meta">
-              <div class="meta-name-row right">
-                <span class="mini-lvl bot-lvl" id="arena-bot-lvl">850</span>
-                <span class="fighter-name" id="arena-bot-name">MK-9 Крушитель</span>
-              </div>
-              <div class="hp-bar-wrap">
-                <div class="hp-bar bot-hp" id="bot-hp-bar"></div>
-                <span class="hp-text" id="bot-hp-text">100 / 100</span>
+            <div class="duel-vs">⚔️</div>
+            <div class="duel-bar-box">
+              <div class="duel-name"><strong id="duel-bot-lvl">Ур. 850</strong><span id="duel-bot-name">[БОТ] Железный Рыцарь</span></div>
+              <div class="duel-hp-track">
+                <div class="duel-hp-fill enemy" id="duel-bot-hp"></div>
+                <span id="duel-bot-hp-txt">100%</span>
               </div>
             </div>
           </div>
 
-          <div class="arena-stage" id="arena-stage">
-            <div class="arena-glow"></div>
-            <div class="arena-ring-floor"></div>
-            <div class="fighter-sprite hero-sprite" id="hero-sprite"></div>
-            <div class="fighter-sprite bot-sprite" id="bot-sprite"></div>
-            <canvas id="fx-canvas"></canvas>
-            <div class="floating-layer" id="floating-layer"></div>
-            <div class="battle-banner hidden" id="battle-banner">
-              <div class="banner-title" id="banner-title">ПОБЕДА!</div>
-              <div class="banner-reward" id="banner-reward">+25 000 🪙</div>
+          <div class="characters-arena" id="characters-arena">
+            <div class="hero-team" id="lobby-hero-team">
+              <div class="pet-companion" id="lobby-capybara" title="Золотая Капибара (Божественный питомец)"></div>
+              <div class="knight-actor" id="lobby-knight"></div>
             </div>
+            <div class="enemy-actor hidden" id="lobby-enemy"></div>
           </div>
 
-          <div class="skills-row">
-            <button class="active-skill-btn" id="skill-thunder" type="button">
-              <span class="sk-icon">⚡</span>
-              <span class="sk-info"><strong>Удар Грома</strong><small>280% крит</small></span>
-              <div class="cd-overlay hidden" id="cd-thunder">0с</div>
-            </button>
-            <button class="active-skill-btn" id="skill-shield" type="button">
-              <span class="sk-icon">🛡️</span>
-              <span class="sk-info"><strong>Щит Титана</strong><small>+30% щит и хил</small></span>
-              <div class="cd-overlay hidden" id="cd-shield">0с</div>
-            </button>
-            <button class="active-skill-btn" id="skill-fury" type="button">
-              <span class="sk-icon">🔥</span>
-              <span class="sk-info"><strong>Шквал Лап</strong><small>4 удара подряд</small></span>
-              <div class="cd-overlay hidden" id="cd-fury">0с</div>
-            </button>
-          </div>
+          <div class="float-layer" id="float-layer"></div>
 
-          <div class="battle-controls">
-            <button class="primary-fight-btn" id="btn-fight" type="button">⚔️ СЛЕДУЮЩИЙ БОТ</button>
-            <button class="toggle-btn active" id="btn-auto" type="button">🤖 Авто: ВКЛ</button>
-            <button class="toggle-btn" id="btn-speed" type="button">⏩ x2</button>
+          <div class="combat-skills-overlay hidden" id="combat-skills-overlay">
+            <button class="c-skill-btn" id="sk-sunmace" type="button">☀️ Удар Солнца</button>
+            <button class="c-skill-btn capy" id="sk-capybeam" type="button">🦫 Луч Золотой Капибары</button>
+            <button class="c-skill-btn" id="sk-aegis" type="button">🛡️ Щит Титана</button>
           </div>
         </div>
 
-        <div class="arena-bottom-grid">
-          <div class="mini-record-card">
-            <div class="rec-item"><span class="rec-label">Побед над ботами</span><strong id="stat-wins">0</strong></div>
-            <div class="rec-item"><span class="rec-label">Серия побед</span><strong id="stat-streak">0 🔥</strong></div>
-            <div class="rec-item"><span class="rec-label">Макс. удар</span><strong id="stat-max-hit">0</strong></div>
+        <div class="lobby-bottom-ui">
+          <div class="status-strips-row">
+            <div class="league-progress-card">
+              <div class="league-medal">👑</div>
+              <div class="league-progress-body">
+                <div class="lp-top">
+                  <span>Грандмастер · <strong>Место #1</strong></span>
+                  <span id="lobby-trophies">🏆 125 400</span>
+                </div>
+                <div class="lp-bar"><div class="lp-fill" style="width: 100%"></div></div>
+              </div>
+            </div>
+
+            <div class="quest-progress-card" id="quest-card" title="Нажмите, чтобы забрать награду">
+              <div class="quest-tag">Ежедневный квест</div>
+              <div class="quest-row">
+                <span class="quest-reward">🟢 +2 500</span>
+                <span class="quest-title" id="quest-title">Победить ботов на арене</span>
+                <strong id="quest-counter">0/10</strong>
+              </div>
+              <div class="lp-bar"><div class="lp-fill green" id="quest-bar-fill" style="width: 30%"></div></div>
+            </div>
           </div>
-          <div class="combat-log" id="combat-log"></div>
+
+          <div class="battle-bar-row">
+            <button class="mode-side-btn" id="btn-mode" type="button">
+              <small>РЕЖИМ</small>
+              <strong id="mode-label">АРЕНА</strong>
+            </button>
+
+            <button class="giant-battle-btn" id="btn-battle" type="button">
+              <span class="energy-cost-pill">⚡ 0 (VIP)</span>
+              <span class="battle-main-text" id="battle-btn-text">В БОЙ С БОТОМ</span>
+            </button>
+
+            <button class="mode-side-btn auto-btn active" id="btn-auto" type="button">
+              <small>АВТО-БОЙ</small>
+              <strong id="auto-label">ВКЛ · x2</strong>
+            </button>
+          </div>
         </div>
       </section>
 
-      <section id="tab-fighter" class="screen">
-        <div class="hero-profile-card">
-          <div class="hero-avatar-preview" id="profile-hero-preview"></div>
-          <div class="hero-profile-details">
-            <div class="rank-tag" id="hero-rank-tag">ГРАНДМАСТЕР АРЕНЫ</div>
-            <h2>Чемпион Железная Лапа</h2>
-            <div class="xp-row">
-              <span>Уровень <strong id="profile-level">999</strong></span>
-              <span id="profile-xp-text">MAX BOOST</span>
+      <section id="tab-inventory" class="view">
+        <div class="forest-fireflies-bg">
+          <div class="paperdoll-layout">
+            <div class="side-slots-col" id="inv-left-slots"></div>
+
+            <div class="paperdoll-center">
+              <div class="paperdoll-showcase">
+                <div class="showcase-capy" id="inv-capybara-preview"></div>
+                <div class="showcase-knight" id="inv-knight-preview"></div>
+              </div>
+
+              <div class="five-slots-row" id="inv-accessory-slots"></div>
+
+              <div class="three-stat-pills">
+                <div class="stat-pill">
+                  <span>🗡️ Атака</span>
+                  <strong id="inv-stat-atk">0</strong>
+                </div>
+                <div class="stat-pill power-highlight">
+                  <span>✊ Мощь</span>
+                  <strong id="inv-stat-power">0</strong>
+                </div>
+                <div class="stat-pill">
+                  <span>❤️ Здоровье</span>
+                  <strong id="inv-stat-hp">0</strong>
+                </div>
+              </div>
             </div>
-            <div class="level-boost-row">
-              <button class="boost-btn" data-add-lvl="1" type="button">+1 Ур.</button>
-              <button class="boost-btn" data-add-lvl="100" type="button">+100 Ур.</button>
-              <button class="boost-btn gold" data-add-lvl="1000" type="button">⚡ +1000 Ур.</button>
+
+            <div class="side-slots-col" id="inv-right-slots"></div>
+          </div>
+
+          <div class="inv-action-bars">
+            <button class="strip-btn red" id="btn-burn-items" type="button">🔥 Переплавить лишнее (+🪙)</button>
+            <button class="strip-btn orange" id="btn-forge-equipped" type="button">⚒️ Усилить всё снаряжение (+50 Ур.)</button>
+            <button class="strip-btn violet" id="btn-gem-forge" type="button">💎 Выковать Божественную вещь (100 🟢)</button>
+
+            <div class="sub-strip">
+              <span class="filter-label">Арсенал: <strong>Божественный комплект + Золотая Капибара</strong></span>
             </div>
+            <div class="sub-strip center">
+              <span>Сокровищница Чемпиона (<span id="bag-count">0</span>)</span>
+            </div>
+            <button class="strip-btn bronze" id="btn-equip-best" type="button">⚡ Надеть самые лучшие вещи</button>
           </div>
+
+          <div class="bag-grid" id="bag-grid"></div>
         </div>
-
-        <div class="stats-grid" id="fighter-stats-grid"></div>
-
-        <div class="section-header">
-          <h3>Экипировка чемпиона</h3>
-          <div class="section-actions">
-            <button class="small-action-btn accent" id="btn-equip-best" type="button">⚡ Надеть лучшее</button>
-            <button class="small-action-btn" id="btn-salvage" type="button">🔨 Разобрать лишнее</button>
-          </div>
-        </div>
-
-        <div class="gear-slots-grid" id="gear-slots-grid"></div>
-
-        <div class="section-header">
-          <h3>Инвентарь (<span id="inv-count">0</span>/24)</h3>
-        </div>
-        <div class="inventory-list" id="inventory-list"></div>
       </section>
 
-      <section id="tab-skills" class="screen">
-        <div class="panel-banner">
-          <div>
-            <h3>Дерево Боевых Имплантов</h3>
-            <p>Усиливайте базовые множители урона, брони и крита вашего бойца</p>
+      <section id="tab-clans" class="view">
+        <div class="parchment-screen">
+          <div class="clan-banner-card">
+            <div class="clan-crest">🦫👑</div>
+            <div class="clan-info">
+              <div class="clan-rank-pill">🏆 МИРОВОЙ РЕЙТИНГ КЛАНОВ: #1</div>
+              <h2>Орден Золотой Капибары</h2>
+              <p>Элитный клан ИИ-ботов под вашим командованием · Бонус клана: <strong>+250% к урону и золоту</strong></p>
+            </div>
+            <div class="clan-actions">
+              <button class="gold-cta-btn" id="btn-raid-clan-boss" type="button">👹 БИТЬ БОССА КЛАНА</button>
+              <button class="wood-cta-btn" id="btn-collect-clan-tribute" type="button">🎁 Собрать дань с ботов</button>
+            </div>
           </div>
-          <button class="small-action-btn accent" id="btn-max-all-skills" type="button">🚀 +10 ко всем</button>
+
+          <div class="clan-columns">
+            <div class="clan-roster-box">
+              <div class="box-header">
+                <h3>Участники клана (15/15 · Вы — Глава #1)</h3>
+                <span>Кубки / Мощь</span>
+              </div>
+              <div class="roster-list" id="clan-roster-list"></div>
+            </div>
+
+            <div class="clan-chat-box">
+              <div class="box-header">
+                <h3>Чат клана (Боты)</h3>
+                <button class="mini-wood-btn" id="btn-cheer-bots" type="button">📣 Приказ в атаку</button>
+              </div>
+              <div class="clan-chat-feed" id="clan-chat-feed"></div>
+            </div>
+          </div>
         </div>
-        <div class="talents-list" id="talents-list"></div>
       </section>
 
-      <section id="tab-forge" class="screen">
-        <div class="panel-banner forge-banner">
-          <div>
-            <h3>Кибер-Кузница и Трофеи</h3>
-            <p>Предметы масштабируются от вашего текущего уровня (<strong id="forge-lvl-label">999</strong>)!</p>
+      <section id="tab-market" class="view">
+        <div class="parchment-screen">
+          <div class="market-header-card">
+            <div>
+              <h2>Королевская Лавка и Реликвии</h2>
+              <p>Выбивайте топовые Божественные доспехи и прокачивайте звёзды Золотой Капибары</p>
+            </div>
+            <button class="gold-cta-btn" id="btn-vip-supply" type="button">👑 Сундук Лидера (+5M 🪙 +10K 🟢)</button>
           </div>
-          <button class="small-action-btn gold" id="btn-free-supply" type="button">🎁 Бонус Чемпиона</button>
-        </div>
 
-        <div class="chests-grid">
-          <div class="chest-card">
-            <div class="chest-visual bronze">📦</div>
-            <div class="chest-body">
-              <h4>Боевой Контейнер</h4>
-              <p>Редкая и Эпическая экипировка вашего уровня</p>
-              <div class="chest-btns">
-                <button class="chest-buy-btn" data-chest="basic" data-count="1" type="button">Открыть · 5K 🪙</button>
-                <button class="chest-buy-btn" data-chest="basic" data-count="5" type="button">x5 · 25K 🪙</button>
-              </div>
+          <div class="market-grid">
+            <div class="shop-card">
+              <div class="shop-ico">🦫✨</div>
+              <h3>Возвышение Золотой Капибары</h3>
+              <p>Усиливает ауру питомца в слоте Лапы: +25% ко всем характеристикам героя и +1 звезда!</p>
+              <button class="gold-cta-btn full" id="btn-upgrade-capy" type="button">Пробудить · 250 🟢</button>
             </div>
-          </div>
-          <div class="chest-card">
-            <div class="chest-visual epic">🧰</div>
-            <div class="chest-body">
-              <h4>Легендарный Сейф</h4>
-              <p>Высокий шанс Легендарных и Мифических вещей</p>
-              <div class="chest-btns">
-                <button class="chest-buy-btn epic" data-chest="legend" data-count="1" type="button">Открыть · 50K 🪙</button>
-                <button class="chest-buy-btn epic" data-chest="legend" data-count="5" type="button">x5 · 250K 🪙</button>
-              </div>
+
+            <div class="shop-card">
+              <div class="shop-ico">👑🧰</div>
+              <h3>Божественный Ларец Титана</h3>
+              <p>Гарантированно выпадает вещь максимального ранга «Абсолют» под ваш уровень!</p>
+              <button class="gold-cta-btn full" id="btn-buy-divine-chest" type="button">Открыть · 50 000 🪙</button>
             </div>
-          </div>
-          <div class="chest-card">
-            <div class="chest-visual mythic">🔮</div>
-            <div class="chest-body">
-              <h4>Ядро Титана</h4>
-              <p>Гарантированный Мифический или Титановый артефакт!</p>
-              <div class="chest-btns">
-                <button class="chest-buy-btn mythic" data-chest="titan" data-count="1" type="button">Открыть · 150 💎</button>
-                <button class="chest-buy-btn mythic" data-chest="titan" data-count="5" type="button">x5 · 700 💎</button>
-              </div>
+
+            <div class="shop-card">
+              <div class="shop-ico">⚡📜</div>
+              <h3>Свиток Сверх-Уровня (+250 Ур.)</h3>
+              <p>Мгновенно повышает уровень вашего рыцаря и всех надетых артефактов на +250!</p>
+              <button class="gold-cta-btn full" id="btn-buy-lvl-scroll" type="button">Применить · 100 000 🪙</button>
             </div>
           </div>
         </div>
+      </section>
 
-        <div class="recent-drops-box">
-          <h3>Последние трофеи</h3>
-          <div id="recent-drops-list" class="inventory-list"></div>
+      <section id="tab-skills" class="view">
+        <div class="parchment-screen">
+          <div class="market-header-card">
+            <div>
+              <h2>Древо Рыцарских Талантов</h2>
+              <p>Все ветви разблокированы на высоком уровне — усиливайте множители без ограничений</p>
+            </div>
+            <button class="gold-cta-btn" id="btn-boost-all-skills" type="button">⚡ +25 ко всем ветвям</button>
+          </div>
+          <div class="skills-tree-grid" id="skills-tree-grid"></div>
+        </div>
+      </section>
+
+      <section id="tab-earn" class="view">
+        <div class="parchment-screen">
+          <div class="market-header-card">
+            <div>
+              <h2>Королевская Шахта и Трофеи</h2>
+              <p>Золотая Капибара и ваш клан ботов добывают ресурсы каждую секунду</p>
+            </div>
+            <button class="gold-cta-btn" id="btn-claim-mine" type="button">⛏️ Собрать добычу</button>
+          </div>
+          <div class="earn-cards-grid" id="earn-cards-grid"></div>
         </div>
       </section>
     </main>
 
-    <nav class="tab-bar">
-      <button class="tab-btn active" data-tab="arena" type="button"><span class="tab-icon">⚔️</span><span class="tab-label">Арена</span></button>
-      <button class="tab-btn" data-tab="fighter" type="button"><span class="tab-icon">🐹</span><span class="tab-label">Боец</span></button>
-      <button class="tab-btn" data-tab="skills" type="button"><span class="tab-icon">🧬</span><span class="tab-label">Навыки</span></button>
-      <button class="tab-btn" data-tab="forge" type="button"><span class="tab-icon">🎁</span><span class="tab-label">Кузница</span></button>
+    <nav class="bottom-nav">
+      <button class="nav-tab" data-tab="market" type="button">
+        <span class="nav-ico">🏪</span>
+        <span class="nav-lbl">Рынок</span>
+      </button>
+      <button class="nav-tab" data-tab="inventory" type="button">
+        <span class="nav-ico">🎒</span>
+        <span class="nav-lbl">Инвентарь</span>
+      </button>
+      <button class="nav-tab active" data-tab="lobby" type="button">
+        <span class="nav-ico">⚔️</span>
+        <span class="nav-lbl">Лобби</span>
+      </button>
+      <button class="nav-tab" data-tab="clans" type="button">
+        <span class="nav-ico">🚩</span>
+        <span class="nav-lbl">Кланы</span>
+      </button>
+      <button class="nav-tab" data-tab="skills" type="button">
+        <span class="nav-ico">🌿</span>
+        <span class="nav-lbl">Древо</span>
+      </button>
+      <button class="nav-tab" data-tab="earn" type="button">
+        <span class="nav-ico">👑</span>
+        <span class="nav-lbl">Добыча</span>
+      </button>
     </nav>
 
     <div id="toast" class="toast hidden"></div>

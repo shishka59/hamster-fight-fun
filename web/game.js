@@ -1,6 +1,7 @@
 (() => {
   'use strict';
-  const STORAGE_KEY = 'iron_paw_arena_save_v1';
+
+  const SAVE_KEY = 'golden_capybara_knights_save_v2';
 
   function fmt(n) {
     n = Math.floor(Number(n) || 0);
@@ -10,329 +11,730 @@
     return n.toLocaleString('ru-RU');
   }
 
+  function haptic(style = 'light') {
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.haptics) {
+        window.webkit.messageHandlers.haptics.postMessage(style);
+      } else if (navigator.vibrate) {
+        navigator.vibrate(style === 'heavy' ? 28 : 10);
+      }
+    } catch (_) {}
+  }
+
   class SoundFX {
     constructor() { this.enabled = true; this.ctx = null; }
     unlock() {
       if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
       if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
     }
-    tone(freq, dur, type = 'triangle', vol = 0.07, slideTo = null) {
+    play(freq, dur, type = 'triangle', vol = 0.07, slide = null) {
       if (!this.enabled) return;
       this.unlock();
       if (!this.ctx) return;
-      const now = this.ctx.currentTime;
+      const t = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
+      const g = this.ctx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
-      gain.gain.setValueAtTime(vol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(gain); gain.connect(this.ctx.destination);
-      osc.start(now); osc.stop(now + dur);
+      osc.frequency.setValueAtTime(freq, t);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(25, slide), t + dur);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(g); g.connect(this.ctx.destination);
+      osc.start(t); osc.stop(t + dur);
     }
-    hit() { this.tone(190, 0.09, 'sawtooth', 0.07, 70); }
-    crit() { this.tone(420, 0.12, 'square', 0.08, 140); }
-    shield() { this.tone(320, 0.2, 'sine', 0.08, 640); }
-    win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.13, 'triangle', 0.07), i * 60)); }
+    maceHit() { this.play(170, 0.1, 'sawtooth', 0.08, 65); }
+    critHit() {
+      this.play(360, 0.13, 'square', 0.08, 120);
+      setTimeout(() => this.play(740, 0.12, 'triangle', 0.07, 980), 40);
+    }
+    capyBeam() { [587, 784, 1046].forEach((f, i) => setTimeout(() => this.play(f, 0.11, 'sine', 0.08), i * 45)); }
+    fanfare() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.play(f, 0.14, 'triangle', 0.07), i * 65)); }
   }
   const sfx = new SoundFX();
 
-  const SLOTS = [
-    { id: 'weapon', name: 'Оружие', icon: '🥊', baseNames: ['Плазменные Кастеты', 'Когти Сверхновой', 'Кулаки Разрушителя'] },
-    { id: 'helmet', name: 'Шлем', icon: '🪖', baseNames: ['Кибер-Визор MK-X', 'Шлем Грандмастера', 'Нейро-Корона'] },
-    { id: 'armor', name: 'Броня', icon: '🥋', baseNames: ['Титановый Жилет', 'Экзо-Кираса Арены', 'Броня Абсолюта'] },
-    { id: 'gloves', name: 'Перчатки', icon: '🦾', baseNames: ['Серво-Лапы', 'Импульсные Перчатки', 'Перчатки Молнии'] },
-    { id: 'belt', name: 'Пояс', icon: '👑', baseNames: ['Пояс Чемпиона', 'Реакторный Пояс', 'Пояс Бессмертного'] },
-    { id: 'amulet', name: 'Амулет', icon: '💠', baseNames: ['Ядро Ярости', 'Чип Берсерка', 'Сфера Титана'] }
+  const LEFT_SLOTS = [
+    { id: 'weapon', hint: 'ОРУЖ', icon: '☀️', topName: 'Булава Солнечного Бога' },
+    { id: 'helmet', hint: 'ШЛЕМ', icon: '🪖', topName: 'Топфхельм Небесного Титана' },
+    { id: 'chest',  hint: 'ЛАТЫ', icon: '🛡️', topName: 'Чешуйчатый Доспех Дракона' }
   ];
 
-  const RARITIES = [
-    { id: 'rare', label: 'Редкий', mult: 1.35 },
-    { id: 'epic', label: 'Эпический', mult: 1.85 },
-    { id: 'legend', label: 'Легендарный', mult: 2.6 },
-    { id: 'mythic', label: 'Мифический', mult: 3.7 },
-    { id: 'titan', label: 'Титановый', mult: 5.2 }
+  const RIGHT_SLOTS = [
+    { id: 'offhand', hint: 'ЩИТ',  icon: '⚔️', topName: 'Клинок-Эгида Вечности' },
+    { id: 'gloves',  hint: 'РУКИ', icon: '🧤', topName: 'Перчатки Короля-Рыцаря' },
+    { id: 'boots',   hint: 'НОГИ', icon: '👢', topName: 'Сапоги Звёздного Вихря' }
   ];
 
-  const TALENTS = [
-    { id: 'atk', name: 'Железный Кулак', icon: '💥', desc: '+4% к общему урону за уровень', baseCost: 12000 },
-    { id: 'hp', name: 'Сердце Титана', icon: '❤️', desc: '+5% к запасу здоровья за уровень', baseCost: 12000 },
-    { id: 'def', name: 'Реактивная Броня', icon: '🛡️', desc: '+4% к броне бойца за уровень', baseCost: 14000 },
-    { id: 'crit', name: 'Нейро-Прицел', icon: '🎯', desc: '+0.6% к шансу крита (до 85%)', baseCost: 18000 },
-    { id: 'critDmg', name: 'Сокрушение', icon: '⚡', desc: '+8% к критическому урону за уровень', baseCost: 18000 },
-    { id: 'vamp', name: 'Вампирский Коготь', icon: '🩸', desc: '+0.5% вампиризма от урона', baseCost: 20000 }
+  const ACCESSORY_SLOTS = [
+    { id: 'bracelet', hint: 'БРАСЛ', icon: '⛓️', topName: 'Наручи Громовержца' },
+    { id: 'earrings', hint: 'СЕРЬГИ', icon: '✨', topName: 'Серьги Феникса' },
+    { id: 'amulet',   hint: 'АМУЛ', icon: '📿', topName: 'Амулет Бессмертия' },
+    { id: 'ring',     hint: 'КОЛЬЦО', icon: '💍', topName: 'Кольцо Всевластия' },
+    { id: 'paw',      hint: '🐾 ЛАПА', icon: '🦫', topName: 'Золотая Капибара ★12' }
   ];
 
-  const BOT_ARCHETYPES = [
-    { prefix: 'Дрон-Боксёр', color1: '#64748b', color2: '#38bdf8', eye: '#f43f5e' },
-    { prefix: 'Кибер-Шиноби', color1: '#312e81', color2: '#a855f7', eye: '#22d3ee' },
-    { prefix: 'Турбо-Гладиатор', color1: '#7f1d1d', color2: '#f97316', eye: '#fde047' },
-    { prefix: 'Меха-Крушитель', color1: '#1e293b', color2: '#10b981', eye: '#fb7185' },
-    { prefix: 'ОМЕГА-ТИТАН', color1: '#0f172a', color2: '#06b6d4', eye: '#f43f5e' }
+  const ALL_SLOTS = [...LEFT_SLOTS, ...RIGHT_SLOTS, ...ACCESSORY_SLOTS];
+
+  const SKILL_BRANCHES = [
+    { id: 'mace', name: 'Гнев Солнечной Булавы', icon: '☀️', desc: '+6% к атаке рыцаря за ранг', baseCost: 25000 },
+    { id: 'titanArmor', name: 'Непробиваемый Топфхельм', icon: '🪖', desc: '+7% к здоровью и броне за ранг', baseCost: 25000 },
+    { id: 'capyAura', name: 'Благословение Золотой Капибары', icon: '🦫', desc: '+10% к урону луча Капибары и исцелению', baseCost: 30000 },
+    { id: 'crit', name: 'Королевское Сокрушение', icon: '💥', desc: '+12% к критическому урону за ранг', baseCost: 28000 },
+    { id: 'haste', name: 'Боевой Натиск Ордена', icon: '⚡', desc: 'Ускоряет перезарядку ударов и навыков', baseCost: 30000 },
+    { id: 'plunder', name: 'Дань Победителя', icon: '👑', desc: '+8% золота и кубков за каждого побеждённого бота', baseCost: 26000 }
   ];
 
-  function generateItem(level, rarityId, forcedSlot = null) {
-    const slotObj = forcedSlot ? SLOTS.find((s) => s.id === forcedSlot) : SLOTS[Math.floor(Math.random() * SLOTS.length)];
-    const rarObj = RARITIES.find((r) => r.id === rarityId) || RARITIES[2];
-    const scale = level * rarObj.mult * (0.95 + Math.random() * 0.12);
-    const atk = Math.round(scale * (slotObj.id === 'weapon' ? 38 : 18));
-    const hp = Math.round(scale * (slotObj.id === 'armor' ? 210 : 120));
-    const def = Math.round(scale * 16);
-    const crit = Math.min(18, Math.round(rarObj.mult * 2.5));
+  const CLAN_BOTS = [
+    { name: '[БОТ] Сэр Гром-Бастион', role: 'Генерал-бот', lvl: 890, power: 42800000, trophies: 84200 },
+    { name: '[БОТ] Железный Воевода', role: 'Генерал-бот', lvl: 865, power: 39100000, trophies: 79500 },
+    { name: '[БОТ] Паладин Севера', role: 'Гвардеец', lvl: 840, power: 35400000, trophies: 74100 },
+    { name: '[БОТ] Барон Стальной Шлем', role: 'Гвардеец', lvl: 825, power: 32900000, trophies: 69800 },
+    { name: '[БОТ] Лорд Звёздной Булавы', role: 'Гвардеец', lvl: 810, power: 30200000, trophies: 65300 },
+    { name: '[БОТ] Страж Цитадели MK-7', role: 'Рыцарь-бот', lvl: 795, power: 27800000, trophies: 61000 },
+    { name: '[БОТ] Викинг Вальхаллы', role: 'Рыцарь-бот', lvl: 780, power: 25600000, trophies: 57400 },
+    { name: '[БОТ] Мастер Рунной Ковки', role: 'Рыцарь-бот', lvl: 765, power: 23500000, trophies: 53900 },
+    { name: '[БОТ] Тень Королевства', role: 'Рыцарь-бот', lvl: 750, power: 21400000, trophies: 49800 },
+    { name: '[БОТ] Командор Эгиды', role: 'Рыцарь-бот', lvl: 740, power: 19800000, trophies: 46200 },
+    { name: '[БОТ] Вестник Зимы', role: 'Боец-бот', lvl: 730, power: 18200000, trophies: 43100 },
+    { name: '[БОТ] Хранитель Пламени', role: 'Боец-бот', lvl: 720, power: 16900000, trophies: 40500 },
+    { name: '[БОТ] Сэр Ланселот-AI', role: 'Боец-бот', lvl: 710, power: 15500000, trophies: 38000 },
+    { name: '[БОТ] Оруженосец Макс', role: 'Боец-бот', lvl: 700, power: 14200000, trophies: 35400 }
+  ];
+
+  const BOT_ENEMIES = [
+    { name: '[БОТ] Чёрный Латник', armor: '#334155', accent: '#f97316', visor: '#ef4444' },
+    { name: '[БОТ] Ледяной Ярл', armor: '#1e3a8a', accent: '#38bdf8', visor: '#7dd3fc' },
+    { name: '[БОТ] Багровый Инквизитор', armor: '#7f1d1d', accent: '#fbbf24', visor: '#fde047' },
+    { name: '[БОТ] Изумрудный Страж', armor: '#064e3b', accent: '#34d399', visor: '#a7f3d0' },
+    { name: '[БОТ] Тёмный Сёгун', armor: '#3b0764', accent: '#e879f9', visor: '#f43f5e' }
+  ];
+
+  function makeTopItem(slotId, level, rarity = 'divine') {
+    const slot = ALL_SLOTS.find((s) => s.id === slotId) || LEFT_SLOTS[0];
+    const isCapy = slotId === 'paw';
+    const mult = isCapy ? 9.5 : rarity === 'divine' ? 6.2 : 4.2;
+    const atk = Math.round(level * 185 * mult);
+    const hp = Math.round(level * 1250 * mult);
     return {
-      uid: 'v1_' + Math.random().toString(36).slice(2, 8),
-      slot: slotObj.id, icon: slotObj.icon, name: slotObj.baseNames[rarObj.mult >= 3.7 ? 2 : 1],
-      rarity: rarObj.id, rarityLabel: rarObj.label, level, atk, hp, def, crit,
-      score: Math.round(atk * 3.2 + hp * 0.45 + def * 2.5)
+      uid: 'eq_' + slotId + '_' + Math.random().toString(36).slice(2, 8),
+      slot: slotId,
+      icon: slot.icon,
+      name: isCapy ? `Золотая Капибара ★${Math.max(12, Math.floor(level / 85))}` : slot.topName,
+      rarity: isCapy ? 'capy' : rarity,
+      level,
+      atk,
+      hp,
+      power: Math.round(atk * 4.5 + hp * 0.75)
     };
   }
 
-  function createDefaultState() {
-    const startLevel = 999;
+  function createInitialState() {
+    const startLvl = 999;
     const equipped = {};
-    SLOTS.forEach((s, i) => { equipped[s.id] = generateItem(startLevel, i < 2 ? 'titan' : 'mythic', s.id); });
+    ALL_SLOTS.forEach((s) => {
+      equipped[s.id] = makeTopItem(s.id, startLvl, s.id === 'paw' ? 'capy' : 'divine');
+    });
+
+    const bag = [
+      makeTopItem('weapon', startLvl + 20, 'divine'),
+      makeTopItem('helmet', startLvl + 15, 'divine'),
+      makeTopItem('chest', startLvl + 10, 'divine'),
+      makeTopItem('paw', startLvl + 50, 'capy'),
+      makeTopItem('ring', startLvl, 'mythic'),
+      makeTopItem('offhand', startLvl, 'mythic')
+    ];
+
     return {
-      level: startLevel, coins: 2500000, gems: 5000, wins: 142, streak: 28, maxHit: 412800,
-      towerFloor: 1, league: 'cyber', autoFight: true, speed: 2, sound: true,
-      talents: { atk: 55, hp: 55, def: 45, crit: 40, critDmg: 50, vamp: 35 },
-      equipped, inventory: [generateItem(startLevel, 'titan', 'weapon')], recentDrops: []
+      level: startLvl,
+      capyStars: 12,
+      coins: 9999999,
+      gems: 250000,
+      hammers: 85000,
+      trophies: 148500,
+      wins: 312,
+      questWins: 7,
+      modeIndex: 0,
+      autoBattle: true,
+      potionBuff: true,
+      sound: true,
+      skills: { mace: 100, titanArmor: 100, capyAura: 120, crit: 100, haste: 90, plunder: 100 },
+      equipped,
+      bag,
+      clanMessages: [
+        { author: '[БОТ] Сэр Гром-Бастион', text: 'Слава нашему Главе #1! Ваша Золотая Капибара снесла босса с одного луча!' },
+        { author: '[БОТ] Железный Воевода', text: 'Мы удерживаем 1-е место в мировом рейтинге кланов благодаря вашему 999+ уровню!' },
+        { author: '[БОТ] Паладин Севера', text: 'Отряд ботов собрал для вас королевскую дань в казне ордена.' },
+        { author: '[БОТ] Барон Стальной Шлем', text: 'Ждём вашего приказа на штурм Древнего Босса Клана!' }
+      ]
     };
   }
 
   const state = (() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? Object.assign(createDefaultState(), JSON.parse(raw)) : createDefaultState();
-    } catch (_) { return createDefaultState(); }
+      const raw = localStorage.getItem(SAVE_KEY);
+      return raw ? Object.assign(createInitialState(), JSON.parse(raw)) : createInitialState();
+    } catch (_) { return createInitialState(); }
   })();
   sfx.enabled = state.sound !== false;
-  function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {} }
+  function saveState() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {} }
 
-  function getHeroStats() {
-    let gA = 0, gH = 0, gD = 0, gC = 0;
-    Object.values(state.equipped).forEach((it) => { if (it) { gA += it.atk; gH += it.hp; gD += it.def; gC += it.crit; } });
-    const atk = Math.round((state.level * 48 + gA) * (1 + (state.talents.atk || 0) * 0.04));
-    const maxHp = Math.round((state.level * 340 + gH) * (1 + (state.talents.hp || 0) * 0.05));
-    const def = Math.round((state.level * 22 + gD) * (1 + (state.talents.def || 0) * 0.04));
-    const critChance = Math.min(85, Math.round(18 + gC * 0.5 + (state.talents.crit || 0) * 0.6));
-    const critDmg = Math.round(210 + (state.talents.critDmg || 0) * 8);
-    const vamp = Math.min(45, Number((6 + (state.talents.vamp || 0) * 0.5).toFixed(1)));
-    const power = Math.round(atk * 4.2 + maxHp * 0.55 + def * 3.1);
-    return { atk, maxHp, def, critChance, critDmg, vamp, power };
+  function computeHeroStats() {
+    let eqAtk = 0, eqHp = 0;
+    Object.values(state.equipped).forEach((it) => { if (it) { eqAtk += it.atk || 0; eqHp += it.hp || 0; } });
+    const capyMult = 1 + state.capyStars * 0.25 + (state.skills.capyAura || 0) * 0.04;
+    const atkMult = (1 + (state.skills.mace || 0) * 0.06) * capyMult * (state.potionBuff ? 1.5 : 1);
+    const hpMult = (1 + (state.skills.titanArmor || 0) * 0.07) * capyMult;
+    const atk = Math.round((state.level * 620 + eqAtk) * atkMult);
+    const maxHp = Math.round((state.level * 4400 + eqHp) * hpMult);
+    const critDmg = 280 + (state.skills.crit || 0) * 12;
+    const power = Math.round(atk * 4.2 + maxHp * 0.65 + state.capyStars * 1250000);
+    return { atk, maxHp, critDmg, power };
   }
 
-  function renderHeroSVG() {
-    return `<svg viewBox="0 0 160 180" xmlns="http://www.w3.org/2000/svg">
-      <ellipse cx="80" cy="162" rx="52" ry="11" fill="rgba(251,191,36,0.24)" />
-      <circle cx="46" cy="36" r="16" fill="#b45309" stroke="#fbbf24" stroke-width="3"/>
-      <circle cx="114" cy="36" r="16" fill="#b45309" stroke="#fbbf24" stroke-width="3"/>
-      <rect x="40" y="88" width="80" height="62" rx="22" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5"/>
-      <circle cx="80" cy="114" r="11" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="2.5"/>
-      <rect x="43" y="132" width="74" height="13" rx="5" fill="#fbbf24" stroke="#78350f" stroke-width="2"/>
-      <ellipse cx="80" cy="62" rx="42" ry="34" fill="#d97706" stroke="#fde68a" stroke-width="2"/>
-      <rect x="46" y="45" width="68" height="20" rx="9" fill="#090d16" stroke="#38bdf8" stroke-width="2.2"/>
-      <rect x="52" y="49" width="23" height="11" rx="5" fill="#38bdf8"/>
-      <rect x="85" y="49" width="23" height="11" rx="5" fill="#38bdf8"/>
-      <polygon points="66,30 73,16 80,25 87,16 94,30" fill="#fbbf24"/>
-      <rect x="14" y="96" width="28" height="32" rx="10" fill="#0284c7" stroke="#7dd3fc" stroke-width="2.5"/>
-      <rect x="116" y="92" width="32" height="36" rx="11" fill="#ea580c" stroke="#fde047" stroke-width="2.5"/>
-    </svg>`;
+  function renderCastleScenerySVG() {
+    return `
+      <svg viewBox="0 0 1200 620" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="skyMist" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7da7d1"/><stop offset="52%" stop-color="#bfd6ec"/><stop offset="100%" stop-color="#dce7f2"/>
+          </linearGradient>
+          <linearGradient id="stonePillar" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#8b95a5"/><stop offset="50%" stop-color="#b5becb"/><stop offset="100%" stop-color="#737d8c"/>
+          </linearGradient>
+          <linearGradient id="snowFloor" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#dbe4ef"/><stop offset="55%" stop-color="#c4cfde"/><stop offset="100%" stop-color="#9aa7ba"/>
+          </linearGradient>
+        </defs>
+        <rect width="1200" height="620" fill="url(#skyMist)"/>
+        <path d="M420,350 L420,90 Q600,-20 780,90 L780,350 Z" fill="#9db6d1" opacity="0.65"/>
+        <path d="M520,350 L520,185 Q600,130 680,185 L680,350 Z" fill="#cce0f5"/>
+        <rect x="250" y="0" width="135" height="360" fill="url(#stonePillar)"/>
+        <rect x="815" y="0" width="135" height="360" fill="url(#stonePillar)"/>
+        <polygon points="295,0 340,0 317,78" fill="#d97706" stroke="#fde047" stroke-width="3"/>
+        <polygon points="860,0 905,0 882,78" fill="#d97706" stroke="#fde047" stroke-width="3"/>
+        <rect x="0" y="335" width="1200" height="285" fill="url(#snowFloor)"/>
+        <ellipse cx="600" cy="435" rx="340" ry="62" fill="#e8eff7" opacity="0.7"/>
+        <circle cx="435" cy="455" r="7" fill="#8b99ad" opacity="0.55"/>
+        <circle cx="468" cy="432" r="7" fill="#8b99ad" opacity="0.45"/>
+        <g transform="translate(45, 55)">
+          <polygon points="130,10 35,145 225,145" fill="#1e5631"/>
+          <polygon points="130,75 15,235 245,235" fill="#194a2a"/>
+          <polygon points="130,145 -5,315 265,315" fill="#143d22"/>
+          <path d="M95,62 Q130,78 165,62" stroke="#eef6ff" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <path d="M62,155 Q130,175 198,155" stroke="#eef6ff" stroke-width="12" fill="none" stroke-linecap="round"/>
+          <circle cx="115" cy="95" r="7" fill="#fde047"/><circle cx="150" cy="128" r="8" fill="#ef4444"/>
+          <circle cx="88" cy="185" r="8" fill="#fde047"/><circle cx="168" cy="205" r="9" fill="#f59e0b"/>
+          <circle cx="122" cy="245" r="8" fill="#ef4444"/><circle cx="65" cy="272" r="8" fill="#fde047"/>
+          <rect x="20" y="295" width="58" height="50" rx="5" fill="#e2d5c3" stroke="#7c2d12" stroke-width="2"/>
+          <rect x="44" y="295" width="10" height="50" fill="#dc2626"/>
+          <rect x="20" y="315" width="58" height="10" fill="#dc2626"/>
+          <rect x="88" y="308" width="52" height="42" rx="5" fill="#dfd2be" stroke="#7c2d12" stroke-width="2"/>
+          <rect x="110" y="308" width="9" height="42" fill="#dc2626"/>
+        </g>
+        <g transform="translate(955, 115)">
+          <polygon points="90,10 25,115 155,115" fill="#1e5631"/>
+          <polygon points="90,65 10,195 170,195" fill="#154225"/>
+          <rect x="35" y="195" width="110" height="58" rx="6" fill="#855832" stroke="#4a2e16" stroke-width="3"/>
+          <circle cx="75" cy="105" r="6" fill="#fde047"/><circle cx="112" cy="148" r="7" fill="#ef4444"/>
+        </g>
+      </svg>
+    `;
   }
 
-  function renderBotSVG(arch) {
-    return `<svg viewBox="0 0 160 180" xmlns="http://www.w3.org/2000/svg">
-      <ellipse cx="80" cy="162" rx="48" ry="10" fill="rgba(244,63,94,0.22)" />
-      <rect x="38" y="82" width="84" height="66" rx="16" fill="${arch.color1}" stroke="${arch.color2}" stroke-width="3"/>
-      <polygon points="80,96 95,112 80,128 65,112" fill="${arch.eye}"/>
-      <rect x="46" y="30" width="68" height="48" rx="14" fill="${arch.color1}" stroke="${arch.color2}" stroke-width="2.8"/>
-      <rect x="54" y="45" width="52" height="15" rx="6" fill="#090d16"/>
-      <circle cx="68" cy="52.5" r="5" fill="${arch.eye}"/><circle cx="92" cy="52.5" r="5" fill="${arch.eye}"/>
-      <rect x="14" y="102" width="26" height="30" rx="8" fill="#0f172a" stroke="${arch.eye}" stroke-width="2.5"/>
-      <rect x="120" y="102" width="26" height="30" rx="8" fill="#0f172a" stroke="${arch.eye}" stroke-width="2.5"/>
-    </svg>`;
+  function renderKnightSVG() {
+    return `
+      <svg viewBox="0 0 180 190" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="helmSteel" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#e2e8f0"/><stop offset="50%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#475569"/>
+          </linearGradient>
+          <linearGradient id="sunGold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="86" cy="174" rx="46" ry="10" fill="rgba(0,0,0,0.32)"/>
+        <path d="M52,82 L34,154 Q84,166 118,148 L112,82 Z" fill="#991b1b" stroke="#fde047" stroke-width="2"/>
+        <rect x="56" y="148" width="22" height="22" rx="7" fill="#7c2d12" stroke="#fbbf24" stroke-width="2.2"/>
+        <rect x="92" y="148" width="22" height="22" rx="7" fill="#7c2d12" stroke="#fbbf24" stroke-width="2.2"/>
+        <rect x="48" y="84" width="74" height="66" rx="18" fill="url(#helmSteel)" stroke="#1e293b" stroke-width="2.8"/>
+        <path d="M54,102 Q85,112 116,102" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+        <path d="M52,118 Q85,128 118,118" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+        <line x1="54" y1="134" x2="114" y2="92" stroke="#92400e" stroke-width="8"/>
+        <circle cx="85" cy="113" r="6" fill="#fde047" stroke="#78350f" stroke-width="1.5"/>
+        <ellipse cx="46" cy="96" rx="16" ry="13" fill="url(#sunGold)" stroke="#451a03" stroke-width="2.2"/>
+        <ellipse cx="124" cy="96" rx="16" ry="13" fill="url(#sunGold)" stroke="#451a03" stroke-width="2.2"/>
+        <polygon points="66,24 75,10 85,20 95,10 104,24" fill="url(#sunGold)" stroke="#78350f" stroke-width="1.8"/>
+        <rect x="48" y="24" width="74" height="62" rx="14" fill="url(#helmSteel)" stroke="#1e293b" stroke-width="3"/>
+        <ellipse cx="85" cy="27" rx="35" ry="6" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
+        <path d="M58,44 L112,44 L112,53 L91,53 L91,76 L79,76 L79,53 L58,53 Z" fill="url(#sunGold)" stroke="#451a03" stroke-width="2"/>
+        <circle cx="44" cy="124" r="11" fill="#78350f" stroke="#fbbf24" stroke-width="2"/>
+        <circle cx="124" cy="124" r="11" fill="#78350f" stroke="#fbbf24" stroke-width="2"/>
+        <line x1="28" y1="132" x2="144" y2="124" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/>
+        <line x1="28" y1="132" x2="144" y2="124" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+        <g transform="translate(148, 123)">
+          <polygon points="0,-28 7,-11 24,-20 13,-4 29,3 12,9 21,24 5,14 -2,29 -8,13 -24,21 -14,5 -28,-3 -12,-9 -20,-24 -5,-13"
+                   fill="url(#sunGold)" stroke="#78350f" stroke-width="2"/>
+          <circle cx="0" cy="0" r="9" fill="#fef9c3" stroke="#d97706" stroke-width="2"/>
+        </g>
+      </svg>
+    `;
   }
 
-  const floatLayer = document.getElementById('floating-layer');
-  function showFloatingText(text, side, kind = '') {
+  function renderGoldenCapybaraSVG() {
+    return `
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="capyAuraGrad" cx="50%" cy="55%" r="50%">
+            <stop offset="0%" stop-color="rgba(254, 240, 138, 0.75)"/><stop offset="100%" stop-color="rgba(245, 158, 11, 0)"/>
+          </radialGradient>
+          <linearGradient id="capyGoldFur" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fef08a"/><stop offset="45%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="64" r="52" fill="url(#capyAuraGrad)"/>
+        <ellipse cx="60" cy="104" rx="38" ry="8" fill="rgba(251, 191, 36, 0.45)"/>
+        <ellipse cx="54" cy="78" rx="34" ry="24" fill="url(#capyGoldFur)" stroke="#78350f" stroke-width="2.5"/>
+        <rect x="30" y="94" width="11" height="13" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+        <rect x="46" y="96" width="11" height="13" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+        <rect x="68" y="94" width="11" height="13" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+        <rect x="52" y="38" width="48" height="36" rx="16" fill="url(#capyGoldFur)" stroke="#78350f" stroke-width="2.5"/>
+        <rect x="78" y="45" width="24" height="25" rx="10" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>
+        <circle cx="93" cy="53" r="2.3" fill="#451a03"/>
+        <path d="M86,63 Q92,67 97,63" stroke="#451a03" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        <path d="M66,50 Q71,47 76,50" stroke="#291503" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <ellipse cx="58" cy="40" rx="6" ry="7" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+        <polygon points="58,36 62,20 70,29 77,17 84,29 91,20 94,36" fill="#fef08a" stroke="#92400e" stroke-width="2"/>
+        <circle cx="77" cy="27" r="3" fill="#ef4444"/>
+        <polygon points="18,40 21,46 27,49 21,52 18,58 15,52 9,49 15,46" fill="#fef9c3"/>
+        <polygon points="104,26 106,31 111,33 106,35 104,40 102,35 97,33 102,31" fill="#fef9c3"/>
+      </svg>
+    `;
+  }
+
+  function renderEnemyBotSVG(bot, isBoss = false) {
+    const sc = isBoss ? 'transform="scale(1.12) translate(-10,-12)"' : '';
+    return `
+      <svg viewBox="0 0 180 190" xmlns="http://www.w3.org/2000/svg">
+        <g ${sc}>
+          <ellipse cx="94" cy="174" rx="46" ry="10" fill="rgba(0,0,0,0.35)"/>
+          <polygon points="62,32 45,10 74,26" fill="${bot.accent}"/>
+          <polygon points="122,32 139,10 110,26" fill="${bot.accent}"/>
+          <rect x="56" y="84" width="74" height="66" rx="16" fill="${bot.armor}" stroke="#0f172a" stroke-width="3"/>
+          <polygon points="93,98 106,115 93,132 80,115" fill="${bot.visor}"/>
+          <rect x="58" y="28" width="70" height="58" rx="14" fill="${bot.armor}" stroke="${bot.accent}" stroke-width="2.8"/>
+          <rect x="66" y="46" width="54" height="14" rx="6" fill="#090d16"/>
+          <circle cx="80" cy="53" r="4.5" fill="${bot.visor}"/><circle cx="106" cy="53" r="4.5" fill="${bot.visor}"/>
+          <line x1="36" y1="74" x2="36" y2="162" stroke="#cbd5e1" stroke-width="6"/>
+          <path d="M36,80 Q6,96 36,118 Z" fill="${bot.accent}" stroke="#0f172a" stroke-width="2.5"/>
+          <rect x="64" y="150" width="20" height="20" rx="6" fill="#1e293b"/>
+          <rect x="100" y="150" width="20" height="20" rx="6" fill="#1e293b"/>
+        </g>
+      </svg>
+    `;
+  }
+
+  const snowCanvas = document.getElementById('snow-canvas');
+  const sCtx = snowCanvas.getContext('2d');
+  const flakes = Array.from({ length: 48 }, () => ({
+    x: Math.random() * 1000, y: Math.random() * 500, r: 1.5 + Math.random() * 2.8,
+    vy: 0.4 + Math.random() * 0.9, vx: -0.3 + Math.random() * 0.6
+  }));
+
+  function resizeSnow() {
+    const r = snowCanvas.parentElement.getBoundingClientRect();
+    if (r.width > 0) { snowCanvas.width = r.width; snowCanvas.height = r.height; }
+  }
+  window.addEventListener('resize', resizeSnow);
+
+  function tickSnow() {
+    if (snowCanvas.width > 0) {
+      sCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      sCtx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      for (const f of flakes) {
+        f.y += f.vy; f.x += f.vx;
+        if (f.y > snowCanvas.height) { f.y = -5; f.x = Math.random() * snowCanvas.width; }
+        if (f.x < 0) f.x = snowCanvas.width;
+        if (f.x > snowCanvas.width) f.x = 0;
+        sCtx.beginPath(); sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2); sCtx.fill();
+      }
+    }
+    requestAnimationFrame(tickSnow);
+  }
+
+  const MODES = ['АРЕНА', 'ТУРНИР', 'БОСС КЛАНА'];
+  const duel = { active: false, heroHp: 100, heroMaxHp: 100, bot: null, heroTimer: 0, capyTimer: 0, botTimer: 0, nextTimer: null };
+
+  function spawnFloat(text, xPct, cls = '') {
+    const layer = document.getElementById('float-layer');
     const el = document.createElement('div');
-    el.className = `float-dmg ${kind}`;
+    el.className = `dmg-pop ${cls}`;
     el.textContent = text;
-    el.style.left = `${(side === 'bot' ? 73 : 27) + (Math.random() - 0.5) * 10}%`;
-    el.style.top = `${30 + Math.random() * 20}%`;
-    floatLayer.appendChild(el);
+    el.style.left = `${xPct + (Math.random() - 0.5) * 8}%`;
+    el.style.top = `${36 + Math.random() * 18}%`;
+    layer.appendChild(el);
     setTimeout(() => el.remove(), 780);
   }
 
-  const logEl = document.getElementById('combat-log');
-  function addLog(msg, cls = '') {
-    const div = document.createElement('div');
-    div.className = `log-line ${cls}`;
-    div.textContent = msg;
-    logEl.prepend(div);
-    while (logEl.children.length > 20) logEl.removeChild(logEl.lastChild);
+  function startDuel(forceBoss = false) {
+    clearTimeout(duel.nextTimer);
+    const h = computeHeroStats();
+    duel.heroMaxHp = h.maxHp; duel.heroHp = h.maxHp;
+    const isBoss = forceBoss || state.modeIndex === 2;
+    const baseBot = BOT_ENEMIES[Math.floor(Math.random() * BOT_ENEMIES.length)];
+    const botLvl = isBoss ? Math.round(state.level * 1.05) : Math.max(350, Math.round(state.level * (state.modeIndex === 1 ? 0.9 : 0.72)));
+    const mult = isBoss ? 3.2 : 1.0;
+    const botMaxHp = Math.round(botLvl * 8500 * mult);
+
+    duel.bot = {
+      name: isBoss ? '👹 Древний Босс Клана (Бот)' : baseBot.name,
+      lvl: botLvl, isBoss, hp: botMaxHp, maxHp: botMaxHp,
+      atk: Math.round(botLvl * 520 * (isBoss ? 1.5 : 1)),
+      rewardCoins: Math.round(botLvl * 280 * (isBoss ? 4 : 1)),
+      rewardGems: isBoss ? 500 : 120, rewardTrophies: isBoss ? 450 : 120, visual: baseBot
+    };
+    duel.active = true; duel.heroTimer = 0.35; duel.capyTimer = 0.65; duel.botTimer = 0.9;
+
+    const enemyEl = document.getElementById('lobby-enemy');
+    enemyEl.innerHTML = renderEnemyBotSVG(baseBot, isBoss);
+    enemyEl.classList.remove('hidden');
+    document.getElementById('duel-hud').classList.remove('hidden');
+    document.getElementById('combat-skills-overlay').classList.remove('hidden');
+    document.getElementById('duel-hero-lvl').textContent = `Ур. ${state.level}`;
+    document.getElementById('duel-bot-lvl').textContent = `Ур. ${duel.bot.lvl}`;
+    document.getElementById('duel-bot-name').textContent = duel.bot.name;
+    document.getElementById('battle-btn-text').textContent = '⚔️ ИДЁТ БОЙ...';
+    syncDuelBars();
   }
 
-  let toastTimer = null;
-  function showToast(msg) {
-    const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.classList.remove('hidden');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.add('hidden'), 1800);
+  function syncDuelBars() {
+    if (!duel.bot) return;
+    document.getElementById('duel-hero-hp').style.width = `${Math.max(0, Math.min(100, (duel.heroHp / duel.heroMaxHp) * 100))}%`;
+    document.getElementById('duel-hero-hp-txt').textContent = `${fmt(duel.heroHp)} HP`;
+    document.getElementById('duel-bot-hp').style.width = `${Math.max(0, Math.min(100, (duel.bot.hp / duel.bot.maxHp) * 100))}%`;
+    document.getElementById('duel-bot-hp-txt').textContent = `${fmt(duel.bot.hp)} HP`;
   }
 
-  const battle = { active: false, heroHp: 100, heroMaxHp: 100, heroShield: 0, bot: null, cooldowns: { thunder: 0, shield: 0, fury: 0 }, heroTurn: 0.4, botTurn: 0.8, nextTimer: null };
+  function knightStrike(mult = 1.0, guaranteedCrit = false) {
+    if (!duel.active || !duel.bot) return;
+    const h = computeHeroStats();
+    const crit = guaranteedCrit || Math.random() < 0.62;
+    let dmg = Math.round(h.atk * mult * (0.92 + Math.random() * 0.16));
+    if (crit) dmg = Math.round(dmg * (h.critDmg / 100));
+    duel.bot.hp = Math.max(0, duel.bot.hp - dmg);
 
-  function startNewBattle() {
-    clearTimeout(battle.nextTimer);
-    const h = getHeroStats();
-    battle.heroMaxHp = h.maxHp; battle.heroHp = h.maxHp; battle.heroShield = 0;
-    const lvl = state.league === 'street' ? 220 : state.league === 'titans' ? Math.round(state.level * 1.1) : state.league === 'tower' ? 920 + state.towerFloor * 40 : Math.round(state.level * 0.9);
-    const arch = BOT_ARCHETYPES[Math.floor(Math.random() * BOT_ARCHETYPES.length)];
-    const maxHp = Math.round(lvl * 430);
-    battle.bot = { name: `${arch.prefix} #${Math.floor(10 + Math.random() * 89)}`, level: lvl, arch, hp: maxHp, maxHp, atk: Math.round(lvl * 44), def: Math.round(lvl * 18), rewardCoins: Math.round(lvl * 40), rewardGems: 10 };
-    battle.active = true;
-    document.getElementById('battle-banner').classList.add('hidden');
-    document.getElementById('hero-sprite').classList.remove('ko');
-    const bEl = document.getElementById('bot-sprite');
-    bEl.classList.remove('ko'); bEl.innerHTML = renderBotSVG(arch);
-    document.getElementById('arena-bot-name').textContent = battle.bot.name;
-    document.getElementById('arena-bot-lvl').textContent = battle.bot.level;
-    updateBars();
+    const kEl = document.getElementById('lobby-knight'), eEl = document.getElementById('lobby-enemy');
+    kEl.classList.add('attack'); eEl.classList.add('hit');
+    setTimeout(() => { kEl.classList.remove('attack'); eEl.classList.remove('hit'); }, 130);
+
+    if (crit) { sfx.critHit(); haptic('heavy'); spawnFloat(`☀️ ${fmt(dmg)} КРИТ!`, 63, 'crit'); }
+    else { sfx.maceHit(); haptic('light'); spawnFloat(`-${fmt(dmg)}`, 63, ''); }
+    syncDuelBars();
+    if (duel.bot.hp <= 0) winDuel();
   }
 
-  function updateBars() {
-    document.getElementById('hero-hp-bar').style.width = `${Math.max(0, (battle.heroHp / battle.heroMaxHp) * 100)}%`;
-    document.getElementById('hero-shield-bar').style.width = `${Math.min(100, (battle.heroShield / battle.heroMaxHp) * 100)}%`;
-    document.getElementById('hero-hp-text').textContent = `${fmt(battle.heroHp)} / ${fmt(battle.heroMaxHp)}`;
-    if (battle.bot) {
-      document.getElementById('bot-hp-bar').style.width = `${Math.max(0, (battle.bot.hp / battle.bot.maxHp) * 100)}%`;
-      document.getElementById('bot-hp-text').textContent = `${fmt(battle.bot.hp)} / ${fmt(battle.bot.maxHp)}`;
+  function capybaraStrike() {
+    if (!duel.active || !duel.bot) return;
+    const h = computeHeroStats();
+    const dmg = Math.round(h.atk * 1.95);
+    duel.bot.hp = Math.max(0, duel.bot.hp - dmg);
+    duel.heroHp = Math.min(duel.heroMaxHp, duel.heroHp + Math.round(duel.heroMaxHp * 0.15));
+
+    const cEl = document.getElementById('lobby-capybara'), eEl = document.getElementById('lobby-enemy');
+    cEl.classList.add('attack'); eEl.classList.add('hit');
+    setTimeout(() => { cEl.classList.remove('attack'); eEl.classList.remove('hit'); }, 180);
+    sfx.capyBeam();
+    spawnFloat(`🦫✨ ${fmt(dmg)}!`, 62, 'capy');
+    syncDuelBars();
+    if (duel.bot.hp <= 0) winDuel();
+  }
+
+  function enemyStrike() {
+    if (!duel.active || !duel.bot) return;
+    const dmg = Math.max(1, Math.round(duel.bot.atk * (0.85 + Math.random() * 0.25)));
+    duel.heroHp = Math.max(1, duel.heroHp - dmg);
+    const eEl = document.getElementById('lobby-enemy'), kEl = document.getElementById('lobby-knight');
+    eEl.classList.add('attack'); kEl.classList.add('hit');
+    setTimeout(() => { eEl.classList.remove('attack'); kEl.classList.remove('hit'); }, 130);
+    spawnFloat(`-${fmt(dmg)}`, 38, '');
+    syncDuelBars();
+  }
+
+  function winDuel() {
+    duel.active = false;
+    sfx.fanfare(); haptic('heavy');
+    const coinsWon = Math.round(duel.bot.rewardCoins * (1 + (state.skills.plunder || 0) * 0.08));
+    state.coins += coinsWon; state.gems += duel.bot.rewardGems; state.hammers += 150;
+    state.trophies += duel.bot.rewardTrophies; state.wins += 1;
+    state.questWins = Math.min(10, state.questWins + 1);
+    if (state.wins % 3 === 0) state.level += 1;
+
+    showToast(`🏆 ПОБЕДА! +${fmt(coinsWon)} 🪙 · +${duel.bot.rewardTrophies} 🏆`);
+    document.getElementById('battle-btn-text').textContent = '⚔️ СЛЕДУЮЩИЙ БОТ';
+    saveState(); renderAll();
+    if (state.autoBattle) duel.nextTimer = setTimeout(() => startDuel(false), 900);
+  }
+
+  let prevNow = performance.now();
+  function combatLoop(now) {
+    const dt = Math.min(0.1, (now - prevNow) / 1000) * 2.0;
+    prevNow = now;
+    if (duel.active && duel.bot) {
+      duel.heroTimer -= dt;
+      if (duel.heroTimer <= 0) { duel.heroTimer = 0.85; knightStrike(1.0, false); }
+      if (duel.active) { duel.capyTimer -= dt; if (duel.capyTimer <= 0) { duel.capyTimer = 1.65; capybaraStrike(); } }
+      if (duel.active) { duel.botTimer -= dt; if (duel.botTimer <= 0) { duel.botTimer = 1.15; enemyStrike(); } }
     }
+    requestAnimationFrame(combatLoop);
   }
 
-  function heroHit(mult = 1, forceCrit = false) {
-    if (!battle.active || !battle.bot) return;
-    const h = getHeroStats();
-    const isCrit = forceCrit || Math.random() * 100 < h.critChance;
-    let dmg = Math.round(h.atk * mult * (isCrit ? h.critDmg / 100 : 1));
-    battle.bot.hp = Math.max(0, battle.bot.hp - dmg);
-    if (dmg > state.maxHit) state.maxHit = dmg;
-    const hEl = document.getElementById('hero-sprite'), bEl = document.getElementById('bot-sprite');
-    hEl.classList.add('attack'); bEl.classList.add('hit');
-    setTimeout(() => { hEl.classList.remove('attack'); bEl.classList.remove('hit'); }, 120);
-    if (isCrit) { sfx.crit(); showFloatingText(`💥 ${fmt(dmg)} КРИТ!`, 'bot', 'crit'); }
-    else { sfx.hit(); showFloatingText(`-${fmt(dmg)}`, 'bot'); }
-    updateBars();
-    if (battle.bot.hp <= 0) {
-      battle.active = false;
-      bEl.classList.add('ko');
-      sfx.win();
-      state.wins++; state.streak++; state.coins += battle.bot.rewardCoins; state.gems += battle.bot.rewardGems;
-      if (state.league === 'tower') state.towerFloor++;
-      document.getElementById('battle-banner').classList.remove('hidden');
-      document.getElementById('banner-reward').textContent = `+${fmt(battle.bot.rewardCoins)} 🪙`;
-      addLog(`🏆 ${battle.bot.name} повержен!`, 'win');
-      saveState(); refreshAllUI();
-      if (state.autoFight) battle.nextTimer = setTimeout(startNewBattle, 700);
-    }
+  let toastTimeout = null;
+  function showToast(text) {
+    const el = document.getElementById('toast');
+    el.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => el.classList.add('hidden'), 2000);
   }
 
-  function botHit() {
-    if (!battle.active || !battle.bot) return;
-    let dmg = Math.max(1, Math.round(battle.bot.atk * 0.7));
-    if (battle.heroShield > 0) { const ab = Math.min(battle.heroShield, dmg); battle.heroShield -= ab; dmg -= ab; }
-    battle.heroHp = Math.max(1, battle.heroHp - dmg);
-    showFloatingText(`-${fmt(dmg)}`, 'hero', 'enemy');
-    updateBars();
+  function renderSlotSquare(slotDef, item) {
+    if (!item) return `<div class="equip-square" data-slot="${slotDef.id}"><span class="eq-slot-hint">${slotDef.hint}</span><span class="eq-ico">${slotDef.icon}</span></div>`;
+    return `
+      <div class="equip-square rar-${item.rarity}" data-slot="${slotDef.id}" title="${item.name} (Ур. ${item.level}) — нажмите для усиления">
+        <span class="eq-slot-hint">${slotDef.hint}</span>
+        <span class="eq-ico">${item.icon}</span>
+        <span class="eq-lvl">Ур.${item.level}</span>
+        <span class="eq-check">✓</span>
+      </div>
+    `;
   }
 
-  let prev = performance.now();
-  function loop(now) {
-    const dt = Math.min(0.1, (now - prev) / 1000) * state.speed;
-    prev = now;
-    ['thunder', 'shield', 'fury'].forEach((k) => {
-      if (battle.cooldowns[k] > 0) battle.cooldowns[k] = Math.max(0, battle.cooldowns[k] - dt);
-      const el = document.getElementById(`cd-${k}`);
-      if (battle.cooldowns[k] > 0.05) { el.classList.remove('hidden'); el.textContent = `${battle.cooldowns[k].toFixed(1)}с`; }
-      else el.classList.add('hidden');
-    });
-    if (battle.active) {
-      battle.heroTurn -= dt;
-      if (battle.heroTurn <= 0) { battle.heroTurn = 0.8; heroHit(1, false); }
-      if (battle.active) { battle.botTurn -= dt; if (battle.botTurn <= 0) { battle.botTurn = 1.05; botHit(); } }
-    }
-    requestAnimationFrame(loop);
+  function renderInventory() {
+    const h = computeHeroStats();
+    document.getElementById('inv-left-slots').innerHTML = LEFT_SLOTS.map((s) => renderSlotSquare(s, state.equipped[s.id])).join('');
+    document.getElementById('inv-right-slots').innerHTML = RIGHT_SLOTS.map((s) => renderSlotSquare(s, state.equipped[s.id])).join('');
+    document.getElementById('inv-accessory-slots').innerHTML = ACCESSORY_SLOTS.map((s) => renderSlotSquare(s, state.equipped[s.id])).join('');
+    document.getElementById('inv-stat-atk').textContent = fmt(h.atk);
+    document.getElementById('inv-stat-power').textContent = fmt(h.power);
+    document.getElementById('inv-stat-hp').textContent = fmt(h.maxHp);
+    document.getElementById('bag-count').textContent = state.bag.length;
+    document.getElementById('bag-grid').innerHTML = state.bag.map((it) => `
+      <div class="equip-square rar-${it.rarity}" data-bag-uid="${it.uid}" title="${it.name} (Ур. ${it.level})">
+        <span class="eq-ico">${it.icon}</span><span class="eq-lvl">Ур.${it.level}</span>
+      </div>
+    `).join('');
   }
 
-  function refreshAllUI() {
-    const h = getHeroStats();
-    document.getElementById('hud-level').textContent = `УР. ${state.level}`;
-    document.getElementById('arena-hero-lvl').textContent = state.level;
-    document.getElementById('profile-level').textContent = state.level;
-    document.getElementById('forge-lvl-label').textContent = state.level;
+  function renderClans() {
+    const h = computeHeroStats();
+    const yourTrophies = Math.max(state.trophies, CLAN_BOTS[0].trophies + 45000);
+    const yourPower = Math.max(h.power, CLAN_BOTS[0].power + 50000000);
+    const youRow = `
+      <div class="roster-row leader-you">
+        <div class="r-left">
+          <span class="r-rank">#1</span><span>👑🦫</span>
+          <div><span class="r-name">ВЫ (Чемпион · Ур. ${state.level})</span><span class="r-role">ГЛАВА КЛАНА</span></div>
+        </div>
+        <div class="r-right">🏆 ${fmt(yourTrophies)} · ✊ ${fmt(yourPower)}</div>
+      </div>
+    `;
+    const botRows = CLAN_BOTS.map((b, idx) => `
+      <div class="roster-row">
+        <div class="r-left">
+          <span class="r-rank">#${idx + 2}</span><span>🤖</span>
+          <div><span class="r-name">${b.name} (Ур. ${b.lvl})</span><span class="r-role">${b.role}</span></div>
+        </div>
+        <div class="r-right">🏆 ${fmt(b.trophies)} · ✊ ${fmt(b.power)}</div>
+      </div>
+    `).join('');
+    document.getElementById('clan-roster-list').innerHTML = youRow + botRows;
+    document.getElementById('clan-chat-feed').innerHTML = state.clanMessages.map((m) => `<div class="chat-msg"><strong>${m.author}</strong>${m.text}</div>`).join('');
+  }
+
+  function renderSkillsAndEarn() {
+    document.getElementById('skills-tree-grid').innerHTML = SKILL_BRANCHES.map((sk) => `
+      <div class="skill-node-card">
+        <div><div class="shop-ico">${sk.icon}</div><h4>${sk.name} · Ранг ${state.skills[sk.id] || 0}</h4><p>${sk.desc}</p></div>
+        <button class="gold-cta-btn full" data-up-skill="${sk.id}" type="button">Усилить +5 · ${fmt(sk.baseCost)} 🪙</button>
+      </div>
+    `).join('');
+
+    document.getElementById('earn-cards-grid').innerHTML = `
+      <div class="shop-card">
+        <div class="shop-ico">🦫⛏️</div>
+        <h3>Золотой Рудник Капибары</h3>
+        <p>Ваш божественный питомец ★${state.capyStars} приносит +2 500 000 🪙 и +2 000 🟢 за сбор!</p>
+        <button class="gold-cta-btn full" id="btn-mine-capy-card" type="button">Забрать золото Капибары</button>
+      </div>
+      <div class="shop-card">
+        <div class="shop-ico">🏰🤖</div>
+        <h3>Налог с Клана Ботов (#1)</h3>
+        <p>14 рыцарей-ботов вашего ордена фармят арену и сдают ресурсы вам как Главе #1.</p>
+        <button class="gold-cta-btn full" id="btn-mine-clan-card" type="button">Собрать +5 000 🔨 молотов</button>
+      </div>
+    `;
+  }
+
+  function renderHUD() {
+    const h = computeHeroStats();
+    document.getElementById('hud-lvl').textContent = state.level;
+    document.getElementById('hud-xp-text').textContent = `ТОП #1 · Ур. ${state.level}`;
     document.getElementById('hud-power').textContent = fmt(h.power);
-    document.getElementById('hud-coins').textContent = fmt(state.coins);
     document.getElementById('hud-gems').textContent = fmt(state.gems);
-    document.getElementById('stat-wins').textContent = fmt(state.wins);
-    document.getElementById('stat-streak').textContent = `${state.streak} 🔥`;
-    document.getElementById('stat-max-hit').textContent = fmt(state.maxHit);
-    document.getElementById('tower-floor-badge').textContent = `#${state.towerFloor}`;
-    document.getElementById('btn-auto').textContent = state.autoFight ? '🤖 Авто: ВКЛ' : '🤖 Авто: ВЫКЛ';
-    document.getElementById('btn-speed').textContent = `⏩ x${state.speed}`;
-
-    document.getElementById('fighter-stats-grid').innerHTML = [
-      ['💥 Урон', fmt(h.atk)], ['❤️ Здоровье', fmt(h.maxHp)], ['🛡️ Броня', fmt(h.def)],
-      ['🎯 Крит', `${h.critChance}%`], ['⚡ Крит. урон', `${h.critDmg}%`], ['🩸 Вампиризм', `${h.vamp}%`]
-    ].map(([k, v]) => `<div class="stat-box"><span>${k}</span><strong>${v}</strong></div>`).join('');
-
-    document.getElementById('gear-slots-grid').innerHTML = SLOTS.map((s) => {
-      const it = state.equipped[s.id];
-      return `<div class="gear-slot-card rarity-${it.rarity}"><div class="gear-left"><div class="gear-icon">${it.icon}</div><div class="gear-meta"><span class="gear-title text-${it.rarity}">${it.name}</span><span class="gear-sub">Ур. ${it.level}</span></div></div></div>`;
-    }).join('');
-
-    document.getElementById('inv-count').textContent = state.inventory.length;
-    document.getElementById('inventory-list').innerHTML = state.inventory.map((it) =>
-      `<div class="inv-item-card rarity-${it.rarity}"><div class="gear-left"><div class="gear-icon">${it.icon}</div><div class="gear-meta"><span class="gear-title text-${it.rarity}">${it.name}</span><span class="gear-sub">Ур. ${it.level}</span></div></div></div>`
-    ).join('');
-
-    document.getElementById('talents-list').innerHTML = TALENTS.map((t) =>
-      `<div class="talent-card"><div class="talent-info"><div class="talent-emoji">${t.icon}</div><div class="talent-text"><h4>${t.name} · Ур. ${state.talents[t.id] || 0}</h4><p>${t.desc}</p></div></div><button class="item-btn" data-talent="${t.id}" type="button">+1</button></div>`
-    ).join('');
+    document.getElementById('hud-hammers').textContent = fmt(state.hammers);
+    document.getElementById('hud-coins').textContent = fmt(state.coins);
+    document.getElementById('sound-toggle').textContent = sfx.enabled ? '🔊' : '🔇';
+    document.getElementById('lobby-trophies').textContent = `🏆 ${fmt(state.trophies)}`;
+    document.getElementById('quest-counter').textContent = `${state.questWins}/10`;
+    document.getElementById('quest-bar-fill').style.width = `${(state.questWins / 10) * 100}%`;
+    document.getElementById('mode-label').textContent = MODES[state.modeIndex];
+    document.getElementById('auto-label').textContent = state.autoBattle ? 'ВКЛ · x2' : 'ВЫКЛ';
+    document.getElementById('btn-auto').classList.toggle('active', state.autoBattle);
   }
 
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
-      document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === `tab-${btn.dataset.tab}`));
-    });
-  });
-  document.querySelectorAll('.league-chip').forEach((c) => {
-    c.addEventListener('click', () => {
-      state.league = c.dataset.league;
-      document.querySelectorAll('.league-chip').forEach((x) => x.classList.toggle('active', x === c));
-      startNewBattle();
-    });
-  });
-  document.getElementById('skill-thunder').addEventListener('click', () => { if (battle.cooldowns.thunder <= 0) { battle.cooldowns.thunder = 5; heroHit(2.8, true); } });
-  document.getElementById('skill-shield').addEventListener('click', () => { if (battle.cooldowns.shield <= 0) { battle.cooldowns.shield = 7; battle.heroShield = Math.round(battle.heroMaxHp * 0.3); sfx.shield(); updateBars(); } });
-  document.getElementById('skill-fury').addEventListener('click', () => { if (battle.cooldowns.fury <= 0) { battle.cooldowns.fury = 8; for (let i = 0; i < 4; i++) setTimeout(() => heroHit(1, i === 3), i * 100); } });
-  document.getElementById('btn-fight').addEventListener('click', startNewBattle);
-  document.getElementById('btn-auto').addEventListener('click', () => { state.autoFight = !state.autoFight; refreshAllUI(); if (state.autoFight && !battle.active) startNewBattle(); });
-  document.getElementById('btn-speed').addEventListener('click', () => { state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 4 : 1; refreshAllUI(); });
-  document.querySelectorAll('[data-add-lvl]').forEach((b) => b.addEventListener('click', () => { state.level += Number(b.dataset.addLvl); showToast(`Уровень ${state.level}!`); saveState(); refreshAllUI(); }));
-  document.getElementById('btn-max-all-skills').addEventListener('click', () => { TALENTS.forEach((t) => { state.talents[t.id] += 10; }); saveState(); refreshAllUI(); });
-  document.getElementById('talents-list').addEventListener('click', (e) => { const b = e.target.closest('[data-talent]'); if (b) { state.talents[b.dataset.talent]++; saveState(); refreshAllUI(); } });
-  document.getElementById('btn-free-supply').addEventListener('click', () => { state.coins += 1000000; state.gems += 2000; showToast('+1M 🪙!'); saveState(); refreshAllUI(); });
-  document.querySelectorAll('[data-chest]').forEach((b) => b.addEventListener('click', () => {
-    const it = generateItem(state.level, 'titan');
-    state.inventory.unshift(it); showToast(`Выпал ${it.name}!`); saveState(); refreshAllUI();
-  }));
+  function renderAll() { renderHUD(); renderInventory(); renderClans(); renderSkillsAndEarn(); }
 
-  document.getElementById('hero-sprite').innerHTML = renderHeroSVG();
-  document.getElementById('profile-hero-preview').innerHTML = renderHeroSVG();
-  refreshAllUI();
-  startNewBattle();
-  requestAnimationFrame(loop);
+  function switchTab(tabId) {
+    haptic('light');
+    document.querySelectorAll('.nav-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
+    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `tab-${tabId}`));
+    if (tabId === 'lobby') resizeSnow();
+  }
+
+  function bindEvents() {
+    document.querySelectorAll('.nav-tab').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    document.getElementById('btn-open-profile').addEventListener('click', () => {
+      state.level += 100;
+      ALL_SLOTS.forEach((s) => { if (state.equipped[s.id]) state.equipped[s.id] = makeTopItem(s.id, Math.max(state.equipped[s.id].level, state.level), s.id === 'paw' ? 'capy' : 'divine'); });
+      sfx.fanfare(); showToast(`👑 Уровень Чемпиона и всех вещей повышен до ${state.level}!`); saveState(); renderAll();
+    });
+    document.getElementById('sound-toggle').addEventListener('click', () => { sfx.enabled = !sfx.enabled; state.sound = sfx.enabled; saveState(); renderHUD(); });
+    document.getElementById('btn-leaderboard').addEventListener('click', () => switchTab('clans'));
+    document.getElementById('btn-tournament').addEventListener('click', () => { state.modeIndex = 1; renderHUD(); startDuel(false); });
+    document.getElementById('btn-clan-boss').addEventListener('click', () => { state.modeIndex = 2; renderHUD(); startDuel(true); });
+    document.getElementById('btn-special-gift').addEventListener('click', () => { state.level += 100; state.coins += 2000000; sfx.fanfare(); showToast(`🎁 +100 Уровней (Ур. ${state.level}) и +2M 🪙!`); saveState(); renderAll(); });
+    document.getElementById('btn-potion-buff').addEventListener('click', () => { state.potionBuff = true; sfx.capyBeam(); showToast('🧪 Эликсир Титана активен: урон x1.5!'); renderAll(); });
+    document.getElementById('btn-go-forge').addEventListener('click', () => switchTab('inventory'));
+    document.getElementById('btn-go-mining').addEventListener('click', () => switchTab('earn'));
+    document.getElementById('btn-go-inv').addEventListener('click', () => switchTab('inventory'));
+    document.getElementById('btn-battle').addEventListener('click', () => startDuel(false));
+    document.getElementById('btn-mode').addEventListener('click', () => { state.modeIndex = (state.modeIndex + 1) % MODES.length; saveState(); renderHUD(); startDuel(state.modeIndex === 2); });
+    document.getElementById('btn-auto').addEventListener('click', () => { state.autoBattle = !state.autoBattle; saveState(); renderHUD(); if (state.autoBattle && !duel.active) startDuel(false); });
+    document.getElementById('sk-sunmace').addEventListener('click', () => knightStrike(2.8, true));
+    document.getElementById('sk-capybeam').addEventListener('click', () => capybaraStrike());
+    document.getElementById('sk-aegis').addEventListener('click', () => { if (duel.active) { duel.heroHp = duel.heroMaxHp; sfx.capyBeam(); syncDuelBars(); showToast('🛡️ Здоровье полностью восстановлено!'); } });
+    document.getElementById('quest-card').addEventListener('click', () => { state.gems += 2500; state.questWins = 0; sfx.fanfare(); showToast('🟢 +2 500 изумрудов за квест!'); saveState(); renderAll(); });
+
+    document.getElementById('tab-inventory').addEventListener('click', (e) => {
+      const slotBox = e.target.closest('[data-slot]');
+      if (slotBox) {
+        const slotId = slotBox.dataset.slot;
+        const newLvl = (state.equipped[slotId] ? state.equipped[slotId].level : state.level) + 25;
+        state.equipped[slotId] = makeTopItem(slotId, newLvl, slotId === 'paw' ? 'capy' : 'divine');
+        if (slotId === 'paw') state.capyStars += 1;
+        sfx.capyBeam(); showToast(`✨ ${state.equipped[slotId].name} прокачан до Ур. ${newLvl}!`); saveState(); renderAll();
+        return;
+      }
+      const bagBox = e.target.closest('[data-bag-uid]');
+      if (bagBox) {
+        const idx = state.bag.findIndex((i) => i.uid === bagBox.dataset.bagUid);
+        if (idx !== -1) {
+          const item = state.bag.splice(idx, 1)[0];
+          const prev = state.equipped[item.slot];
+          state.equipped[item.slot] = item;
+          if (prev) state.bag.push(prev);
+          sfx.capyBeam(); showToast(`⚡ Надето: ${item.name}`); saveState(); renderAll();
+        }
+      }
+    });
+
+    document.getElementById('btn-burn-items').addEventListener('click', () => {
+      if (!state.bag.length) return showToast('Сокровищница уже чиста!');
+      const gain = state.bag.length * 250000; state.bag = []; state.coins += gain;
+      sfx.fanfare(); showToast(`🔥 Переплавлено: +${fmt(gain)} 🪙`); saveState(); renderAll();
+    });
+    document.getElementById('btn-forge-equipped').addEventListener('click', () => {
+      ALL_SLOTS.forEach((s) => { state.equipped[s.id] = makeTopItem(s.id, state.equipped[s.id].level + 50, s.id === 'paw' ? 'capy' : 'divine'); });
+      state.capyStars += 1; sfx.fanfare(); showToast('⚒️ Все вещи и Золотая Капибара усилены на +50 уровней!'); saveState(); renderAll();
+    });
+    document.getElementById('btn-gem-forge').addEventListener('click', () => {
+      if (state.gems < 100) return showToast('Нужно 100 🟢');
+      state.gems -= 100;
+      const pick = ALL_SLOTS[Math.floor(Math.random() * ALL_SLOTS.length)];
+      const forged = makeTopItem(pick.id, state.level + 75, pick.id === 'paw' ? 'capy' : 'divine');
+      state.bag.unshift(forged); sfx.capyBeam(); showToast(`💎 Выковано: ${forged.name} (Ур. ${forged.level})!`); saveState(); renderAll();
+    });
+    document.getElementById('btn-equip-best').addEventListener('click', () => {
+      let count = 0;
+      ALL_SLOTS.forEach((s) => {
+        let bestIdx = -1, bestPow = state.equipped[s.id] ? state.equipped[s.id].power : 0;
+        state.bag.forEach((it, idx) => { if (it.slot === s.id && it.power > bestPow) { bestPow = it.power; bestIdx = idx; } });
+        if (bestIdx !== -1) { const chosen = state.bag.splice(bestIdx, 1)[0]; if (state.equipped[s.id]) state.bag.push(state.equipped[s.id]); state.equipped[s.id] = chosen; count++; }
+      });
+      sfx.fanfare(); showToast(count > 0 ? `⚡ Надето лучших вещей: ${count}!` : 'Уже надеты самые лучшие вещи!'); saveState(); renderAll();
+    });
+
+    document.getElementById('btn-raid-clan-boss').addEventListener('click', () => { state.modeIndex = 2; switchTab('lobby'); startDuel(true); });
+    document.getElementById('btn-collect-clan-tribute').addEventListener('click', () => {
+      state.coins += 3000000; state.gems += 5000; state.trophies += 2500;
+      state.clanMessages.unshift({ author: '[БОТ] Сэр Гром-Бастион', text: 'Глава #1, боты передали вам 3M 🪙 и +2 500 кубков!' });
+      state.clanMessages = state.clanMessages.slice(0, 10);
+      sfx.fanfare(); showToast('👑 Дань с ботов собрана: +3M 🪙 и +5 000 🟢!'); saveState(); renderAll();
+    });
+    document.getElementById('btn-cheer-bots').addEventListener('click', () => {
+      const bot = CLAN_BOTS[Math.floor(Math.random() * CLAN_BOTS.length)];
+      state.trophies += 1000;
+      state.clanMessages.unshift({ author: bot.name, text: 'Так точно, Глава #1! Идём в бой во славу Золотой Капибары!' });
+      state.clanMessages = state.clanMessages.slice(0, 10);
+      sfx.capyBeam(); saveState(); renderClans(); renderHUD();
+    });
+    document.getElementById('btn-vip-supply').addEventListener('click', () => { state.coins += 5000000; state.gems += 10000; sfx.fanfare(); showToast('👑 +5M 🪙 и +10 000 🟢!'); saveState(); renderAll(); });
+    document.getElementById('btn-upgrade-capy').addEventListener('click', () => {
+      if (state.gems < 250) return showToast('Нужно 250 🟢');
+      state.gems -= 250; state.capyStars += 1;
+      state.equipped.paw = makeTopItem('paw', state.equipped.paw.level + 100, 'capy');
+      sfx.capyBeam(); showToast(`🦫 Золотая Капибара пробуждена до ★${state.capyStars}!`); saveState(); renderAll();
+    });
+    document.getElementById('btn-buy-divine-chest').addEventListener('click', () => {
+      if (state.coins < 50000) return showToast('Нужно 50K 🪙');
+      state.coins -= 50000;
+      const pick = ALL_SLOTS[Math.floor(Math.random() * ALL_SLOTS.length)];
+      const item = makeTopItem(pick.id, state.level + 100, pick.id === 'paw' ? 'capy' : 'divine');
+      state.bag.unshift(item); sfx.fanfare(); showToast(`👑 Выпал реликт: ${item.name} (Ур. ${item.level})!`); saveState(); renderAll();
+    });
+    document.getElementById('btn-buy-lvl-scroll').addEventListener('click', () => {
+      state.level += 250;
+      ALL_SLOTS.forEach((s) => { state.equipped[s.id] = makeTopItem(s.id, state.level, s.id === 'paw' ? 'capy' : 'divine'); });
+      sfx.fanfare(); showToast(`⚡ Вы и все вещи теперь ${state.level} уровня!`); saveState(); renderAll();
+    });
+    document.getElementById('skills-tree-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-up-skill]');
+      if (btn) { state.skills[btn.dataset.upSkill] = (state.skills[btn.dataset.upSkill] || 0) + 5; sfx.capyBeam(); saveState(); renderAll(); }
+    });
+    document.getElementById('btn-boost-all-skills').addEventListener('click', () => {
+      SKILL_BRANCHES.forEach((s) => { state.skills[s.id] = (state.skills[s.id] || 0) + 25; });
+      sfx.fanfare(); showToast('🌿 Все таланты усилены на +25!'); saveState(); renderAll();
+    });
+    document.getElementById('btn-claim-mine').addEventListener('click', () => {
+      state.coins += 2500000; state.gems += 2000; state.hammers += 5000;
+      sfx.fanfare(); showToast('⛏️ Добыча: +2.5M 🪙, +2 000 🟢, +5 000 🔨!'); saveState(); renderAll();
+    });
+    document.getElementById('tab-earn').addEventListener('click', (e) => {
+      if (e.target.id === 'btn-mine-capy-card' || e.target.id === 'btn-mine-clan-card') document.getElementById('btn-claim-mine').click();
+    });
+  }
+
+  function init() {
+    document.getElementById('castle-scenery').innerHTML = renderCastleScenerySVG();
+    document.getElementById('lobby-knight').innerHTML = renderKnightSVG();
+    document.getElementById('lobby-capybara').innerHTML = renderGoldenCapybaraSVG();
+    document.getElementById('inv-knight-preview').innerHTML = renderKnightSVG();
+    document.getElementById('inv-capybara-preview').innerHTML = renderGoldenCapybaraSVG();
+    bindEvents(); renderAll(); resizeSnow();
+    requestAnimationFrame(tickSnow);
+    requestAnimationFrame(combatLoop);
+    if (state.autoBattle) setTimeout(() => startDuel(false), 600);
+    if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();
