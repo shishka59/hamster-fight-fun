@@ -191,6 +191,54 @@
   }
 
   function renderCastleScenerySVG() {
+    const isPortrait = window.innerWidth <= 720 || window.innerHeight > window.innerWidth;
+    if (isPortrait) {
+      return `
+        <svg viewBox="0 0 440 720" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="skyMistP" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#7aa5cf"/><stop offset="52%" stop-color="#bfd6ec"/><stop offset="100%" stop-color="#dce7f2"/>
+            </linearGradient>
+            <linearGradient id="stonePillarP" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#8b95a5"/><stop offset="50%" stop-color="#b5becb"/><stop offset="100%" stop-color="#737d8c"/>
+            </linearGradient>
+            <linearGradient id="snowFloorP" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#dbe4ef"/><stop offset="55%" stop-color="#c4cfde"/><stop offset="100%" stop-color="#9aa7ba"/>
+            </linearGradient>
+          </defs>
+          <rect width="440" height="720" fill="url(#skyMistP)"/>
+          <path d="M90,420 L90,145 Q220,55 350,145 L350,420 Z" fill="#9db6d1" opacity="0.65"/>
+          <path d="M150,420 L150,225 Q220,175 290,225 L290,420 Z" fill="#cce0f5"/>
+          <rect x="0" y="0" width="76" height="425" fill="url(#stonePillarP)"/>
+          <rect x="364" y="0" width="76" height="425" fill="url(#stonePillarP)"/>
+          <polygon points="22,55 54,55 38,118" fill="#d97706" stroke="#fde047" stroke-width="2.5"/>
+          <polygon points="386,55 418,55 402,118" fill="#d97706" stroke="#fde047" stroke-width="2.5"/>
+          <rect x="0" y="405" width="440" height="315" fill="url(#snowFloorP)"/>
+          <ellipse cx="220" cy="515" rx="175" ry="52" fill="#e8eff7" opacity="0.72"/>
+          <circle cx="135" cy="535" r="5.5" fill="#8b99ad" opacity="0.5"/>
+          <circle cx="162" cy="515" r="5" fill="#8b99ad" opacity="0.4"/>
+          <g transform="translate(-8, 195) scale(0.58)">
+            <polygon points="130,10 35,145 225,145" fill="#1e5631"/>
+            <polygon points="130,75 15,235 245,235" fill="#194a2a"/>
+            <polygon points="130,145 -5,315 265,315" fill="#143d22"/>
+            <path d="M95,62 Q130,78 165,62" stroke="#eef6ff" stroke-width="10" fill="none" stroke-linecap="round"/>
+            <path d="M62,155 Q130,175 198,155" stroke="#eef6ff" stroke-width="12" fill="none" stroke-linecap="round"/>
+            <circle cx="115" cy="95" r="8" fill="#fde047"/><circle cx="150" cy="128" r="9" fill="#ef4444"/>
+            <circle cx="88" cy="185" r="9" fill="#fde047"/><circle cx="168" cy="205" r="9" fill="#f59e0b"/>
+            <circle cx="122" cy="245" r="9" fill="#ef4444"/>
+            <rect x="40" y="298" width="58" height="50" rx="5" fill="#e2d5c3" stroke="#7c2d12" stroke-width="2.5"/>
+            <rect x="64" y="298" width="10" height="50" fill="#dc2626"/>
+            <rect x="40" y="318" width="58" height="10" fill="#dc2626"/>
+          </g>
+          <g transform="translate(328, 225) scale(0.62)">
+            <polygon points="90,10 25,115 155,115" fill="#1e5631"/>
+            <polygon points="90,65 10,195 170,195" fill="#154225"/>
+            <rect x="35" y="195" width="110" height="56" rx="6" fill="#855832" stroke="#4a2e16" stroke-width="3"/>
+            <circle cx="75" cy="105" r="7" fill="#fde047"/><circle cx="112" cy="148" r="8" fill="#ef4444"/>
+          </g>
+        </svg>
+      `;
+    }
     return `
       <svg viewBox="0 0 1200 620" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
         <defs>
@@ -341,7 +389,12 @@
 
   function resizeSnow() {
     const r = snowCanvas.parentElement.getBoundingClientRect();
-    if (r.width > 0) { snowCanvas.width = r.width; snowCanvas.height = r.height; }
+    if (r.width > 0) {
+      snowCanvas.width = r.width;
+      snowCanvas.height = r.height;
+    }
+    const sceneryEl = document.getElementById('castle-scenery');
+    if (sceneryEl) sceneryEl.innerHTML = renderCastleScenerySVG();
   }
   window.addEventListener('resize', resizeSnow);
 

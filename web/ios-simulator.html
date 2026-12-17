@@ -79,8 +79,8 @@
 
     .iphone-bezel {
       position: relative;
-      width: 1060px;
-      height: 590px;
+      width: 416px;
+      height: 874px;
       padding: 12px;
       border-radius: 48px;
       background: linear-gradient(145deg, #574c3f 0%, #26201a 48%, #3f352b 100%);
@@ -134,8 +134,8 @@
     <button class="sim-btn ver-btn ver-active" data-src="./index.html" data-orient="landscape" type="button">🦫 v2: Рыцарь и Золотая Капибара</button>
     <button class="sim-btn ver-btn" data-src="./v1-cyber/index.html" data-orient="portrait" type="button">⚡ v1: Кибер-Арена (сохранённая)</button>
     <div class="divider"></div>
-    <button class="sim-btn size-btn active" data-w="1060" data-h="590" type="button">📱 iPhone Альбомная</button>
-    <button class="sim-btn size-btn" data-w="420" data-h="870" type="button">📱 iPhone Портретная</button>
+    <button class="sim-btn size-btn active" data-w="416" data-h="874" type="button">📱 iPhone Портретная</button>
+    <button class="sim-btn size-btn" data-w="1060" data-h="590" type="button">📱 iPhone Альбомная</button>
     <button class="sim-btn" id="btn-reload" type="button">↻ Обновить</button>
   </div>
 
@@ -154,8 +154,8 @@
     const bezel = document.getElementById('bezel');
     const stage = document.getElementById('sim-stage');
     const frame = document.getElementById('app-frame');
-    let targetW = 1060;
-    let targetH = 590;
+    let targetW = 416;
+    let targetH = 874;
 
     function fitDevice() {
       const availW = stage.clientWidth - 24;
@@ -182,11 +182,6 @@
       btn.addEventListener('click', () => {
         document.querySelectorAll('.ver-btn').forEach((b) => b.classList.toggle('ver-active', b === btn));
         frame.src = btn.dataset.src;
-        if (btn.dataset.orient === 'portrait') {
-          document.querySelector('.size-btn[data-w="420"]').click();
-        } else {
-          document.querySelector('.size-btn[data-w="1060"]').click();
-        }
       });
     });
 
