@@ -4,7 +4,7 @@ const ASSETS = [
   './index.html',
   './styles.css',
   './game.js',
-  './ios-simulator.html',
+  './simulator.html',
   './v1-cyber/index.html',
   './v1-cyber/styles.css',
   './v1-cyber/game.js',

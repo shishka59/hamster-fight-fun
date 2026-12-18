@@ -6,7 +6,7 @@ PORT="${1:-8080}"
 LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 
 echo "=================================================="
-echo "  Железная Лапа: Арена (Iron Paw Arena iOS PWA)"
+echo "  Орден Золотой Капибары / Iron Paw Arena"
 echo "=================================================="
 echo "Локально на ПК:    http://127.0.0.1:${PORT}"
 if [[ -n "${LAN_IP}" ]]; then
