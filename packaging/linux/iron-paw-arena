@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="/usr/share/iron-paw-arena/web"
+if [[ ! -d "${APP_DIR}" ]]; then
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if [[ -d "${SCRIPT_DIR}/../../web" ]]; then
+    APP_DIR="$(cd "${SCRIPT_DIR}/../../web" && pwd)"
+  elif [[ -d "${SCRIPT_DIR}/web" ]]; then
+    APP_DIR="${SCRIPT_DIR}/web"
+  fi
+fi
+
+TARGET_HTML="${APP_DIR}/index.html"
+MODE="app"
+PORT="8080"
+
+case "${1:-}" in
+  --v1)
+    TARGET_HTML="${APP_DIR}/v1-cyber/index.html"
+    ;;
+  --sim|--simulator)
+    TARGET_HTML="${APP_DIR}/simulator.html"
+    ;;
+  --serve)
+    MODE="serve"
+    PORT="${2:-8080}"
+    ;;
+  --help|-h)
+    echo "Использование: iron-paw-arena [--v1 | --sim | --serve [PORT]]"
+    echo "  (без флагов)  Запуск фэнтези-версии v2 (Рыцарь и Золотая Капибара)"
+    echo "  --v1          Запуск сохранённой первой версии (Кибер-Арена)"
+    echo "  --sim         Запуск оболочки с переключателем v2/v1 и ориентации"
+    echo "  --serve PORT  Локальный HTTP-сервер для игры с телефона по Wi-Fi"
+    exit 0
+    ;;
+esac
+
+if [[ "${MODE}" == "serve" ]]; then
+  LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+  echo "Орден Золотой Капибары / Iron Paw Arena"
+  echo "  Локально: http://127.0.0.1:${PORT}"
+  [[ -n "${LAN_IP}" ]] && echo "  По Wi-Fi: http://${LAN_IP}:${PORT}"
+  exec python3 -m http.server "${PORT}" --bind 0.0.0.0 --directory "${APP_DIR}"
+fi
+
+URL="file://${TARGET_HTML}"
+for CHROMIUM_BIN in chromium google-chrome-stable google-chrome brave microsoft-edge-stable vivaldi; do
+  if command -v "${CHROMIUM_BIN}" >/dev/null 2>&1; then
+    exec "${CHROMIUM_BIN}" --app="${URL}" --window-size=1120,680 >/dev/null 2>&1
+  fi
+done
+
+if command -v firefox >/dev/null 2>&1; then
+  exec firefox --new-window "${URL}" >/dev/null 2>&1
+fi
+
+exec xdg-open "${URL}"

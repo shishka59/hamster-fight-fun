@@ -1,0 +1,25 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Golden Capybara Arena
+Name[ru]=Орден Золотой Капибары: Арена
+GenericName=Fantasy RPG Arena
+GenericName[ru]=Офлайн RPG-арена с ботами
+Comment=Offline RPG battler with Lv.999 Knight, Golden Capybara, and Bot Clan
+Comment[ru]=Рыцарь 999 уровня, Золотая Капибара и клан ботов #1 (включает v2 и v1)
+Exec=/usr/bin/iron-paw-arena
+Icon=iron-paw-arena
+Terminal=false
+Categories=Game;RolePlaying;ActionGame;
+StartupNotify=true
+Actions=Simulator;CyberV1;
+
+[Desktop Action Simulator]
+Name=Open Portrait/Landscape Switcher
+Name[ru]=Открыть с переключателем ориентации и версий
+Exec=/usr/bin/iron-paw-arena --sim
+
+[Desktop Action CyberV1]
+Name=Play Cyber-Arena (v1)
+Name[ru]=Запустить Кибер-Арену (v1)
+Exec=/usr/bin/iron-paw-arena --v1

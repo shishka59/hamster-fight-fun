@@ -1,0 +1,24 @@
+# Maintainer: shishka59 <art33102@outlook.com>
+pkgname=iron-paw-arena
+pkgver=2.1.0
+pkgrel=1
+pkgdesc="Cross-platform offline RPG arena: Lv.999 Knight, Golden Capybara, Bot Clan #1 & Cyber-Arena v1"
+arch=('any')
+url="https://example.local/iron-paw-arena"
+license=('GPL-2.0-only')
+depends=('bash' 'python')
+options=('!strip' '!debug')
+
+package() {
+  local root_dir="${startdir}/../.."
+
+  install -Dm755 "${root_dir}/packaging/linux/iron-paw-arena" "${pkgdir}/usr/bin/iron-paw-arena"
+  install -Dm644 "${root_dir}/packaging/linux/iron-paw-arena.desktop" "${pkgdir}/usr/share/applications/iron-paw-arena.desktop"
+  install -Dm644 "${root_dir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 "${root_dir}/web/icon-192.png" "${pkgdir}/usr/share/icons/hicolor/192x192/apps/iron-paw-arena.png"
+  install -Dm644 "${root_dir}/web/icon-512.png" "${pkgdir}/usr/share/icons/hicolor/512x512/apps/iron-paw-arena.png"
+
+  install -dm755 "${pkgdir}/usr/share/${pkgname}/web/v1-cyber"
+  cp -a "${root_dir}/web/"*.{html,css,js,png,webmanifest} "${pkgdir}/usr/share/${pkgname}/web/"
+  cp -a "${root_dir}/web/v1-cyber/"*.{html,css,js} "${pkgdir}/usr/share/${pkgname}/web/v1-cyber/"
+}
