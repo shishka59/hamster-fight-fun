@@ -288,72 +288,127 @@
     `;
   }
 
-  function renderKnightSVG() {
+  let svgUidCounter = 0;
+  function nextSvgUid(prefix = 'svg') {
+    svgUidCounter += 1;
+    return `${prefix}_${svgUidCounter}`;
+  }
+
+  function renderKnightSVG(prefix = 'knight') {
+    const u = nextSvgUid(prefix);
+    const helmId = `helmSteel_${u}`;
+    const bodyId = `armorPlate_${u}`;
+    const goldId = `sunGold_${u}`;
+    const capeId = `capeRed_${u}`;
     return `
-      <svg viewBox="0 0 180 190" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox="0 0 180 190" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <linearGradient id="helmSteel" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#e2e8f0"/><stop offset="50%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#475569"/>
+          <linearGradient id="${helmId}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f1f5f9"/>
+            <stop offset="48%" stop-color="#94a3b8"/>
+            <stop offset="100%" stop-color="#475569"/>
           </linearGradient>
-          <linearGradient id="sunGold" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/>
+          <linearGradient id="${bodyId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#cbd5e1"/>
+            <stop offset="55%" stop-color="#64748b"/>
+            <stop offset="100%" stop-color="#334155"/>
+          </linearGradient>
+          <linearGradient id="${goldId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="52%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+          <linearGradient id="${capeId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#dc2626"/>
+            <stop offset="100%" stop-color="#7f1d1d"/>
           </linearGradient>
         </defs>
-        <ellipse cx="86" cy="174" rx="46" ry="10" fill="rgba(0,0,0,0.32)"/>
-        <path d="M52,82 L34,154 Q84,166 118,148 L112,82 Z" fill="#991b1b" stroke="#fde047" stroke-width="2"/>
-        <rect x="56" y="148" width="22" height="22" rx="7" fill="#7c2d12" stroke="#fbbf24" stroke-width="2.2"/>
-        <rect x="92" y="148" width="22" height="22" rx="7" fill="#7c2d12" stroke="#fbbf24" stroke-width="2.2"/>
-        <rect x="48" y="84" width="74" height="66" rx="18" fill="url(#helmSteel)" stroke="#1e293b" stroke-width="2.8"/>
-        <path d="M54,102 Q85,112 116,102" stroke="#cbd5e1" stroke-width="2" fill="none"/>
-        <path d="M52,118 Q85,128 118,118" stroke="#cbd5e1" stroke-width="2" fill="none"/>
-        <line x1="54" y1="134" x2="114" y2="92" stroke="#92400e" stroke-width="8"/>
-        <circle cx="85" cy="113" r="6" fill="#fde047" stroke="#78350f" stroke-width="1.5"/>
-        <ellipse cx="46" cy="96" rx="16" ry="13" fill="url(#sunGold)" stroke="#451a03" stroke-width="2.2"/>
-        <ellipse cx="124" cy="96" rx="16" ry="13" fill="url(#sunGold)" stroke="#451a03" stroke-width="2.2"/>
-        <polygon points="66,24 75,10 85,20 95,10 104,24" fill="url(#sunGold)" stroke="#78350f" stroke-width="1.8"/>
-        <rect x="48" y="24" width="74" height="62" rx="14" fill="url(#helmSteel)" stroke="#1e293b" stroke-width="3"/>
-        <ellipse cx="85" cy="27" rx="35" ry="6" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
-        <path d="M58,44 L112,44 L112,53 L91,53 L91,76 L79,76 L79,53 L58,53 Z" fill="url(#sunGold)" stroke="#451a03" stroke-width="2"/>
-        <circle cx="44" cy="124" r="11" fill="#78350f" stroke="#fbbf24" stroke-width="2"/>
-        <circle cx="124" cy="124" r="11" fill="#78350f" stroke="#fbbf24" stroke-width="2"/>
-        <line x1="28" y1="132" x2="144" y2="124" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/>
-        <line x1="28" y1="132" x2="144" y2="124" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+        <ellipse cx="86" cy="174" rx="48" ry="10" fill="rgba(0,0,0,0.36)"/>
+        <path d="M50,82 L31,154 Q84,167 120,149 L114,82 Z" fill="url(#${capeId})" stroke="#fde047" stroke-width="2.2"/>
+        <rect x="55" y="147" width="23" height="23" rx="8" fill="#7c2d12" stroke="#fbbf24" stroke-width="2.2"/>
+        <rect x="92" y="147" width="23" height="23" rx="8" fill="#7c2d12" stroke="#fbbf24" stroke-width="2.2"/>
+        <ellipse cx="66.5" cy="154" rx="7" ry="3" fill="#b45309"/>
+        <ellipse cx="103.5" cy="154" rx="7" ry="3" fill="#b45309"/>
+        <rect x="47" y="83" width="76" height="67" rx="19" fill="url(#${bodyId})" stroke="#1e293b" stroke-width="3"/>
+        <path d="M53,99 Q69,107 85,99 Q101,107 117,99" stroke="#e2e8f0" stroke-width="2" fill="none"/>
+        <path d="M51,113 Q68,121 85,113 Q102,121 119,113" stroke="#e2e8f0" stroke-width="2" fill="none"/>
+        <path d="M53,127 Q69,135 85,127 Q101,135 117,127" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+        <line x1="53" y1="136" x2="115" y2="91" stroke="#78350f" stroke-width="8.5" stroke-linecap="round"/>
+        <circle cx="85" cy="113" r="6.5" fill="url(#${goldId})" stroke="#451a03" stroke-width="1.8"/>
+        <ellipse cx="45" cy="96" rx="17" ry="13.5" fill="url(#${goldId})" stroke="#451a03" stroke-width="2.4"/>
+        <ellipse cx="125" cy="96" rx="17" ry="13.5" fill="url(#${goldId})" stroke="#451a03" stroke-width="2.4"/>
+        <polygon points="65,25 74,9 85,19 96,9 105,25" fill="url(#${goldId})" stroke="#78350f" stroke-width="2"/>
+        <rect x="47" y="24" width="76" height="63" rx="14" fill="url(#${helmId})" stroke="#1e293b" stroke-width="3"/>
+        <ellipse cx="85" cy="27" rx="35" ry="6" fill="#e2e8f0" stroke="#334155" stroke-width="2"/>
+        <circle cx="55" cy="36" r="2" fill="#334155"/>
+        <circle cx="115" cy="36" r="2" fill="#334155"/>
+        <circle cx="64" cy="68" r="1.8" fill="#1e293b"/>
+        <circle cx="70" cy="72" r="1.8" fill="#1e293b"/>
+        <circle cx="106" cy="68" r="1.8" fill="#1e293b"/>
+        <circle cx="100" cy="72" r="1.8" fill="#1e293b"/>
+        <path d="M57,43 L113,43 L113,54 L92,54 L92,77 L78,77 L78,54 L57,54 Z" fill="url(#${goldId})" stroke="#451a03" stroke-width="2.2"/>
+        <rect x="63" y="47" width="44" height="3.6" rx="1.8" fill="#1e1b4b"/>
+        <circle cx="43" cy="124" r="11" fill="#78350f" stroke="#fbbf24" stroke-width="2.2"/>
+        <circle cx="125" cy="124" r="11" fill="#78350f" stroke="#fbbf24" stroke-width="2.2"/>
+        <line x1="27" y1="132" x2="144" y2="124" stroke="#334155" stroke-width="7.5" stroke-linecap="round"/>
+        <line x1="27" y1="132" x2="144" y2="124" stroke="#f8fafc" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="34" y1="131.5" x2="136" y2="124.5" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>
         <g transform="translate(148, 123)">
           <polygon points="0,-28 7,-11 24,-20 13,-4 29,3 12,9 21,24 5,14 -2,29 -8,13 -24,21 -14,5 -28,-3 -12,-9 -20,-24 -5,-13"
-                   fill="url(#sunGold)" stroke="#78350f" stroke-width="2"/>
-          <circle cx="0" cy="0" r="9" fill="#fef9c3" stroke="#d97706" stroke-width="2"/>
+                   fill="url(#${goldId})" stroke="#78350f" stroke-width="2.2"/>
+          <circle cx="0" cy="0" r="10" fill="#fef9c3" stroke="#d97706" stroke-width="2.2"/>
+          <circle cx="-2" cy="-2" r="3.5" fill="#ffffff" opacity="0.85"/>
         </g>
       </svg>
     `;
   }
 
-  function renderGoldenCapybaraSVG() {
+  function renderGoldenCapybaraSVG(prefix = 'capy') {
+    const u = nextSvgUid(prefix);
+    const auraId = `capyAura_${u}`;
+    const furId = `capyFur_${u}`;
+    const snoutId = `capySnout_${u}`;
     return `
-      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox="0 0 120 120" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <radialGradient id="capyAuraGrad" cx="50%" cy="55%" r="50%">
-            <stop offset="0%" stop-color="rgba(254, 240, 138, 0.75)"/><stop offset="100%" stop-color="rgba(245, 158, 11, 0)"/>
+          <radialGradient id="${auraId}" cx="50%" cy="55%" r="50%">
+            <stop offset="0%" stop-color="#fef08a" stop-opacity="0.72"/>
+            <stop offset="65%" stop-color="#f59e0b" stop-opacity="0.24"/>
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
           </radialGradient>
-          <linearGradient id="capyGoldFur" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#fef08a"/><stop offset="45%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#b45309"/>
+          <linearGradient id="${furId}" x1="0" y1="0" x2="0.8" y2="1">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="48%" stop-color="#fbbf24"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+          <linearGradient id="${snoutId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fcd34d"/>
+            <stop offset="100%" stop-color="#d97706"/>
           </linearGradient>
         </defs>
-        <circle cx="60" cy="64" r="52" fill="url(#capyAuraGrad)"/>
-        <ellipse cx="60" cy="104" rx="38" ry="8" fill="rgba(251, 191, 36, 0.45)"/>
-        <ellipse cx="54" cy="78" rx="34" ry="24" fill="url(#capyGoldFur)" stroke="#78350f" stroke-width="2.5"/>
-        <rect x="30" y="94" width="11" height="13" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
-        <rect x="46" y="96" width="11" height="13" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
-        <rect x="68" y="94" width="11" height="13" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
-        <rect x="52" y="38" width="48" height="36" rx="16" fill="url(#capyGoldFur)" stroke="#78350f" stroke-width="2.5"/>
-        <rect x="78" y="45" width="24" height="25" rx="10" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>
-        <circle cx="93" cy="53" r="2.3" fill="#451a03"/>
-        <path d="M86,63 Q92,67 97,63" stroke="#451a03" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-        <path d="M66,50 Q71,47 76,50" stroke="#291503" stroke-width="3" fill="none" stroke-linecap="round"/>
-        <ellipse cx="58" cy="40" rx="6" ry="7" fill="#b45309" stroke="#451a03" stroke-width="2"/>
-        <polygon points="58,36 62,20 70,29 77,17 84,29 91,20 94,36" fill="#fef08a" stroke="#92400e" stroke-width="2"/>
-        <circle cx="77" cy="27" r="3" fill="#ef4444"/>
+        <circle cx="60" cy="64" r="52" fill="url(#${auraId})"/>
+        <ellipse cx="58" cy="105" rx="38" ry="8" fill="rgba(251, 191, 36, 0.45)"/>
+        <rect x="28" y="93" width="12" height="14" rx="5.5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+        <rect x="44" y="95" width="12" height="14" rx="5.5" fill="#d97706" stroke="#451a03" stroke-width="2"/>
+        <rect x="64" y="95" width="12" height="14" rx="5.5" fill="#d97706" stroke="#451a03" stroke-width="2"/>
+        <rect x="78" y="92" width="11" height="13" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+        <ellipse cx="53" cy="77" rx="34" ry="24" fill="url(#${furId})" stroke="#78350f" stroke-width="2.6"/>
+        <ellipse cx="52" cy="83" rx="23" ry="12" fill="#fef9c3" opacity="0.38"/>
+        <rect x="51" y="38" width="49" height="36" rx="16" fill="url(#${furId})" stroke="#78350f" stroke-width="2.6"/>
+        <rect x="78" y="44" width="24" height="25" rx="10" fill="url(#${snoutId})" stroke="#78350f" stroke-width="2.2"/>
+        <circle cx="93" cy="52" r="2.4" fill="#451a03"/>
+        <path d="M86,62 Q92,66.5 97,62" stroke="#451a03" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+        <ellipse cx="70" cy="50" rx="4.2" ry="3.4" fill="#291503"/>
+        <circle cx="71.3" cy="49" r="1.2" fill="#ffffff"/>
+        <ellipse cx="73" cy="58" rx="4.5" ry="2.6" fill="#f97316" opacity="0.45"/>
+        <ellipse cx="57" cy="40" rx="6" ry="7.2" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+        <ellipse cx="57" cy="40" rx="3" ry="3.8" fill="#fde68a"/>
+        <polygon points="57,36 61,19 69,28 76,16 83,28 91,19 94,36" fill="#fef08a" stroke="#92400e" stroke-width="2.2"/>
+        <circle cx="76" cy="26" r="3.2" fill="#ef4444"/>
+        <circle cx="65" cy="29" r="2" fill="#38bdf8"/>
+        <circle cx="87" cy="29" r="2" fill="#38bdf8"/>
         <polygon points="18,40 21,46 27,49 21,52 18,58 15,52 9,49 15,46" fill="#fef9c3"/>
-        <polygon points="104,26 106,31 111,33 106,35 104,40 102,35 97,33 102,31" fill="#fef9c3"/>
+        <polygon points="105,24 107,29 112,31 107,33 105,38 103,33 98,31 103,29" fill="#fef9c3"/>
       </svg>
     `;
   }
@@ -777,10 +832,10 @@
 
   function init() {
     document.getElementById('castle-scenery').innerHTML = renderCastleScenerySVG();
-    document.getElementById('lobby-knight').innerHTML = renderKnightSVG();
-    document.getElementById('lobby-capybara').innerHTML = renderGoldenCapybaraSVG();
-    document.getElementById('inv-knight-preview').innerHTML = renderKnightSVG();
-    document.getElementById('inv-capybara-preview').innerHTML = renderGoldenCapybaraSVG();
+    document.getElementById('lobby-knight').innerHTML = renderKnightSVG('lobby_k');
+    document.getElementById('lobby-capybara').innerHTML = renderGoldenCapybaraSVG('lobby_c');
+    document.getElementById('inv-knight-preview').innerHTML = renderKnightSVG('inv_k');
+    document.getElementById('inv-capybara-preview').innerHTML = renderGoldenCapybaraSVG('inv_c');
     bindEvents(); renderAll(); resizeSnow();
     requestAnimationFrame(tickSnow);
     requestAnimationFrame(combatLoop);

@@ -414,6 +414,32 @@ button:active {
   filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5));
   transition: transform 0.12s ease, filter 0.12s ease;
 }
+.pet-companion svg,
+.knight-actor svg,
+.enemy-actor svg,
+.showcase-capy svg,
+.showcase-knight svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.quest-progress-card.ready {
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(253, 224, 71, 0.55);
+}
+
+.dock-btn.buff-off {
+  opacity: 0.65;
+  filter: grayscale(0.45);
+}
+
+.c-skill-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .knight-actor.attack { animation: none; transform: translateX(46px) scale(1.06) rotate(4deg); }
 .pet-companion.attack { animation: none; transform: translateX(32px) translateY(-10px) scale(1.14); filter: drop-shadow(0 0 16px #fde047); }
 .enemy-actor.attack { animation: none; transform: translateX(-46px) scale(1.06) rotate(-4deg); }
