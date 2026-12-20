@@ -3,6 +3,10 @@
 Кроссплатформенная автономная RPG-арена под лицензией **GNU General Public License v2.0** (`GPL-2.0-only`).
 Работает полностью офлайн на **Linux** (Arch, Debian/Ubuntu, Fedora/RHEL/openSUSE), **Windows (x64)** и **iPhone / iPad**.
 
+Играть в веб-версию можно прямо в браузере:
+- **v2** (рыцарь и Золотая Капибара): https://shishka59.github.io/hamster-fight-fun/web/
+- **v1** (Кибер-Арена): https://shishka59.github.io/hamster-fight-fun/web/v1-cyber/
+
 ---
 
 ## Что внутри проекта

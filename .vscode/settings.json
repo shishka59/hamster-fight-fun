@@ -1,0 +1,5 @@
+{
+    "devin.defaultModel": "fusion-claude-opus-5-5-medium-sidekick-swe-2-high",
+    "devin.defaultThoughtLevel": "medium",
+    "devin.defaultSpeed": "standard"
+}
