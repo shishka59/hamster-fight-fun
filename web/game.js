@@ -108,17 +108,18 @@
     { name: '[БОТ] Тёмный Сёгун', armor: '#3b0764', accent: '#e879f9', visor: '#f43f5e' }
   ];
 
-  function makeTopItem(slotId, level, rarity = 'divine') {
+  function makeTopItem(slotId, level, rarity = 'divine', starsOverride = null) {
     const slot = ALL_SLOTS.find((s) => s.id === slotId) || LEFT_SLOTS[0];
     const isCapy = slotId === 'paw';
     const mult = isCapy ? 9.5 : rarity === 'divine' ? 6.2 : 4.2;
     const atk = Math.round(level * 185 * mult);
     const hp = Math.round(level * 1250 * mult);
+    const starCount = starsOverride || Math.max(12, Math.floor(level / 85));
     return {
       uid: 'eq_' + slotId + '_' + Math.random().toString(36).slice(2, 8),
       slot: slotId,
       icon: slot.icon,
-      name: isCapy ? `Золотая Капибара ★${Math.max(12, Math.floor(level / 85))}` : slot.topName,
+      name: isCapy ? `Золотая Капибара ★${starCount}` : slot.topName,
       rarity: isCapy ? 'capy' : rarity,
       level,
       atk,
@@ -169,19 +170,31 @@
   }
 
   const state = (() => {
+    const base = createInitialState();
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      return raw ? Object.assign(createInitialState(), JSON.parse(raw)) : createInitialState();
-    } catch (_) { return createInitialState(); }
+      if (!raw) return base;
+      const parsed = JSON.parse(raw);
+      const merged = Object.assign({}, base, parsed);
+      merged.skills = Object.assign({}, base.skills, parsed.skills || {});
+      merged.equipped = Object.assign({}, base.equipped, parsed.equipped || {});
+      if (merged.equipped.paw) {
+        merged.equipped.paw.name = `Золотая Капибара ★${merged.capyStars}`;
+      }
+      return merged;
+    } catch (_) {
+      return base;
+    }
   })();
   sfx.enabled = state.sound !== false;
+  let currentTab = 'lobby';
   function saveState() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {} }
 
   function computeHeroStats() {
     let eqAtk = 0, eqHp = 0;
     Object.values(state.equipped).forEach((it) => { if (it) { eqAtk += it.atk || 0; eqHp += it.hp || 0; } });
     const capyMult = 1 + state.capyStars * 0.25 + (state.skills.capyAura || 0) * 0.04;
-    const atkMult = (1 + (state.skills.mace || 0) * 0.06) * capyMult * (state.potionBuff ? 1.5 : 1);
+    const atkMult = (1 + (state.skills.mace || 0) * 0.06) * capyMult * (state.potionBuff ? 2.0 : 1.0);
     const hpMult = (1 + (state.skills.titanArmor || 0) * 0.07) * capyMult;
     const atk = Math.round((state.level * 620 + eqAtk) * atkMult);
     const maxHp = Math.round((state.level * 4400 + eqHp) * hpMult);
@@ -469,14 +482,26 @@
   }
 
   const MODES = ['АРЕНА', 'ТУРНИР', 'БОСС КЛАНА'];
-  const duel = { active: false, heroHp: 100, heroMaxHp: 100, bot: null, heroTimer: 0, capyTimer: 0, botTimer: 0, nextTimer: null };
+  const duel = {
+    active: false,
+    heroHp: 100,
+    heroMaxHp: 100,
+    bot: null,
+    heroTimer: 0,
+    capyTimer: 0,
+    botTimer: 0,
+    cd: { mace: 0, capy: 0, aegis: 0 },
+    nextTimer: null
+  };
 
   function spawnFloat(text, xPct, cls = '') {
+    if (currentTab !== 'lobby') return;
     const layer = document.getElementById('float-layer');
     const el = document.createElement('div');
     el.className = `dmg-pop ${cls}`;
     el.textContent = text;
-    el.style.left = `${xPct + (Math.random() - 0.5) * 8}%`;
+    const clampedX = Math.max(22, Math.min(76, xPct + (Math.random() - 0.5) * 8));
+    el.style.left = `${clampedX}%`;
     el.style.top = `${36 + Math.random() * 18}%`;
     layer.appendChild(el);
     setTimeout(() => el.remove(), 780);
@@ -575,21 +600,64 @@
     state.questWins = Math.min(10, state.questWins + 1);
     if (state.wins % 3 === 0) state.level += 1;
 
-    showToast(`🏆 ПОБЕДА! +${fmt(coinsWon)} 🪙 · +${duel.bot.rewardTrophies} 🏆`);
+    if (currentTab === 'lobby') {
+      showToast(`🏆 ПОБЕДА! +${fmt(coinsWon)} 🪙 · +${duel.bot.rewardTrophies} 🏆`);
+    }
     document.getElementById('battle-btn-text').textContent = '⚔️ СЛЕДУЮЩИЙ БОТ';
-    saveState(); renderAll();
-    if (state.autoBattle) duel.nextTimer = setTimeout(() => startDuel(false), 900);
+    saveState();
+    renderHUD();
+    if (currentTab === 'clans') renderClans();
+    if (state.autoBattle && currentTab === 'lobby') {
+      duel.nextTimer = setTimeout(() => {
+        if (currentTab === 'lobby' && state.autoBattle) startDuel(false);
+      }, 900);
+    }
+  }
+
+  function updateSkillButtonsUI() {
+    const defs = [
+      ['sk-sunmace', 'mace', '☀️ Удар Солнца'],
+      ['sk-capybeam', 'capy', '🦫 Луч Капибары'],
+      ['sk-aegis', 'aegis', '🛡️ Щит Титана']
+    ];
+    defs.forEach(([id, key, label]) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      const rem = duel.cd[key];
+      if (rem > 0.05) {
+        btn.disabled = true;
+        btn.textContent = `${label} (${rem.toFixed(1)}с)`;
+      } else {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    });
   }
 
   let prevNow = performance.now();
   function combatLoop(now) {
-    const dt = Math.min(0.1, (now - prevNow) / 1000) * 2.0;
+    const rawDt = Math.min(0.1, (now - prevNow) / 1000);
     prevNow = now;
-    if (duel.active && duel.bot) {
-      duel.heroTimer -= dt;
-      if (duel.heroTimer <= 0) { duel.heroTimer = 0.85; knightStrike(1.0, false); }
-      if (duel.active) { duel.capyTimer -= dt; if (duel.capyTimer <= 0) { duel.capyTimer = 1.65; capybaraStrike(); } }
-      if (duel.active) { duel.botTimer -= dt; if (duel.botTimer <= 0) { duel.botTimer = 1.15; enemyStrike(); } }
+
+    if (currentTab === 'lobby') {
+      const hasteMult = 1 + Math.min(1.5, (state.skills.haste || 0) * 0.005);
+      const dt = rawDt * 1.8 * hasteMult;
+
+      let cdDirty = false;
+      ['mace', 'capy', 'aegis'].forEach((k) => {
+        if (duel.cd[k] > 0) {
+          duel.cd[k] = Math.max(0, duel.cd[k] - rawDt * hasteMult);
+          cdDirty = true;
+        }
+      });
+      if (cdDirty) updateSkillButtonsUI();
+
+      if (duel.active && duel.bot) {
+        duel.heroTimer -= dt;
+        if (duel.heroTimer <= 0) { duel.heroTimer = 0.9; knightStrike(1.0, false); }
+        if (duel.active) { duel.capyTimer -= dt; if (duel.capyTimer <= 0) { duel.capyTimer = 1.75; capybaraStrike(); } }
+        if (duel.active) { duel.botTimer -= rawDt * 1.6; if (duel.botTimer <= 0) { duel.botTimer = 1.15; enemyStrike(); } }
+      }
     }
     requestAnimationFrame(combatLoop);
   }
@@ -658,12 +726,16 @@
   }
 
   function renderSkillsAndEarn() {
-    document.getElementById('skills-tree-grid').innerHTML = SKILL_BRANCHES.map((sk) => `
-      <div class="skill-node-card">
-        <div><div class="shop-ico">${sk.icon}</div><h4>${sk.name} · Ранг ${state.skills[sk.id] || 0}</h4><p>${sk.desc}</p></div>
-        <button class="gold-cta-btn full" data-up-skill="${sk.id}" type="button">Усилить +5 · ${fmt(sk.baseCost)} 🪙</button>
-      </div>
-    `).join('');
+    document.getElementById('skills-tree-grid').innerHTML = SKILL_BRANCHES.map((sk) => {
+      const rank = state.skills[sk.id] || 0;
+      const cost = Math.round(sk.baseCost * (1 + rank * 0.04));
+      return `
+        <div class="skill-node-card">
+          <div><div class="shop-ico">${sk.icon}</div><h4>${sk.name} · Ранг ${rank}</h4><p>${sk.desc}</p></div>
+          <button class="gold-cta-btn full" data-up-skill="${sk.id}" type="button">Усилить +5 · ${fmt(cost)} 🪙</button>
+        </div>
+      `;
+    }).join('');
 
     document.getElementById('earn-cards-grid').innerHTML = `
       <div class="shop-card">
@@ -691,8 +763,11 @@
     document.getElementById('hud-coins').textContent = fmt(state.coins);
     document.getElementById('sound-toggle').textContent = sfx.enabled ? '🔊' : '🔇';
     document.getElementById('lobby-trophies').textContent = `🏆 ${fmt(state.trophies)}`;
-    document.getElementById('quest-counter').textContent = `${state.questWins}/10`;
+    document.getElementById('quest-counter').textContent =
+      state.questWins >= 10 ? 'ЗАБРАТЬ!' : `${state.questWins}/10`;
     document.getElementById('quest-bar-fill').style.width = `${(state.questWins / 10) * 100}%`;
+    document.getElementById('quest-card').classList.toggle('ready', state.questWins >= 10);
+    document.getElementById('btn-potion-buff').classList.toggle('buff-off', !state.potionBuff);
     document.getElementById('mode-label').textContent = MODES[state.modeIndex];
     document.getElementById('auto-label').textContent = state.autoBattle ? 'ВКЛ · x2' : 'ВЫКЛ';
     document.getElementById('btn-auto').classList.toggle('active', state.autoBattle);
@@ -702,9 +777,20 @@
 
   function switchTab(tabId) {
     haptic('light');
+    currentTab = tabId;
+    if (tabId !== 'lobby') {
+      clearTimeout(duel.nextTimer);
+    }
     document.querySelectorAll('.nav-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `tab-${tabId}`));
-    if (tabId === 'lobby') resizeSnow();
+    if (tabId === 'lobby') {
+      resizeSnow();
+      if (state.autoBattle && !duel.active) {
+        duel.nextTimer = setTimeout(() => startDuel(state.modeIndex === 2), 350);
+      }
+    } else {
+      renderAll();
+    }
   }
 
   function bindEvents() {
@@ -719,26 +805,68 @@
     document.getElementById('btn-tournament').addEventListener('click', () => { state.modeIndex = 1; renderHUD(); startDuel(false); });
     document.getElementById('btn-clan-boss').addEventListener('click', () => { state.modeIndex = 2; renderHUD(); startDuel(true); });
     document.getElementById('btn-special-gift').addEventListener('click', () => { state.level += 100; state.coins += 2000000; sfx.fanfare(); showToast(`🎁 +100 Уровней (Ур. ${state.level}) и +2M 🪙!`); saveState(); renderAll(); });
-    document.getElementById('btn-potion-buff').addEventListener('click', () => { state.potionBuff = true; sfx.capyBeam(); showToast('🧪 Эликсир Титана активен: урон x1.5!'); renderAll(); });
+    document.getElementById('btn-potion-buff').addEventListener('click', () => {
+      state.potionBuff = !state.potionBuff;
+      sfx.capyBeam();
+      showToast(state.potionBuff ? '🧪 Эликсир Титана ВКЛ: урон x2!' : '🧪 Эликсир Титана ВЫКЛ');
+      saveState();
+      renderAll();
+    });
     document.getElementById('btn-go-forge').addEventListener('click', () => switchTab('inventory'));
     document.getElementById('btn-go-mining').addEventListener('click', () => switchTab('earn'));
     document.getElementById('btn-go-inv').addEventListener('click', () => switchTab('inventory'));
-    document.getElementById('btn-battle').addEventListener('click', () => startDuel(false));
+    document.getElementById('btn-battle').addEventListener('click', () => startDuel(state.modeIndex === 2));
     document.getElementById('btn-mode').addEventListener('click', () => { state.modeIndex = (state.modeIndex + 1) % MODES.length; saveState(); renderHUD(); startDuel(state.modeIndex === 2); });
-    document.getElementById('btn-auto').addEventListener('click', () => { state.autoBattle = !state.autoBattle; saveState(); renderHUD(); if (state.autoBattle && !duel.active) startDuel(false); });
-    document.getElementById('sk-sunmace').addEventListener('click', () => knightStrike(2.8, true));
-    document.getElementById('sk-capybeam').addEventListener('click', () => capybaraStrike());
-    document.getElementById('sk-aegis').addEventListener('click', () => { if (duel.active) { duel.heroHp = duel.heroMaxHp; sfx.capyBeam(); syncDuelBars(); showToast('🛡️ Здоровье полностью восстановлено!'); } });
-    document.getElementById('quest-card').addEventListener('click', () => { state.gems += 2500; state.questWins = 0; sfx.fanfare(); showToast('🟢 +2 500 изумрудов за квест!'); saveState(); renderAll(); });
+    document.getElementById('btn-auto').addEventListener('click', () => { state.autoBattle = !state.autoBattle; saveState(); renderHUD(); if (state.autoBattle && !duel.active) startDuel(state.modeIndex === 2); });
+    document.getElementById('sk-sunmace').addEventListener('click', () => {
+      if (!duel.active || duel.cd.mace > 0) return;
+      duel.cd.mace = 3.5;
+      updateSkillButtonsUI();
+      knightStrike(2.8, true);
+    });
+    document.getElementById('sk-capybeam').addEventListener('click', () => {
+      if (!duel.active || duel.cd.capy > 0) return;
+      duel.cd.capy = 4.5;
+      updateSkillButtonsUI();
+      capybaraStrike();
+    });
+    document.getElementById('sk-aegis').addEventListener('click', () => {
+      if (!duel.active || duel.cd.aegis > 0) return;
+      duel.cd.aegis = 6.0;
+      updateSkillButtonsUI();
+      duel.heroHp = duel.heroMaxHp;
+      sfx.capyBeam();
+      syncDuelBars();
+      showToast('🛡️ Здоровье полностью восстановлено!');
+    });
+    document.getElementById('quest-card').addEventListener('click', () => {
+      if (state.questWins < 10) {
+        return showToast(`⚔️ Победите ещё ${10 - state.questWins} ботов, чтобы забрать +2 500 🟢!`);
+      }
+      state.gems += 2500;
+      state.questWins = 0;
+      sfx.fanfare();
+      showToast('🟢 +2 500 изумрудов за ежедневный квест!');
+      saveState();
+      renderAll();
+    });
 
     document.getElementById('tab-inventory').addEventListener('click', (e) => {
       const slotBox = e.target.closest('[data-slot]');
       if (slotBox) {
+        const hammerCost = 250;
+        if (state.hammers < hammerCost) {
+          return showToast(`🔨 Нужно ${hammerCost} молотов кузницы (добудьте во вкладке «Добыча»)!`);
+        }
+        state.hammers -= hammerCost;
         const slotId = slotBox.dataset.slot;
-        const newLvl = (state.equipped[slotId] ? state.equipped[slotId].level : state.level) + 25;
-        state.equipped[slotId] = makeTopItem(slotId, newLvl, slotId === 'paw' ? 'capy' : 'divine');
         if (slotId === 'paw') state.capyStars += 1;
-        sfx.capyBeam(); showToast(`✨ ${state.equipped[slotId].name} прокачан до Ур. ${newLvl}!`); saveState(); renderAll();
+        const newLvl = (state.equipped[slotId] ? state.equipped[slotId].level : state.level) + 25;
+        state.equipped[slotId] = makeTopItem(slotId, newLvl, slotId === 'paw' ? 'capy' : 'divine', state.capyStars);
+        sfx.capyBeam();
+        showToast(`✨ ${state.equipped[slotId].name} прокачан до Ур. ${newLvl} (-${hammerCost} 🔨)!`);
+        saveState();
+        renderAll();
         return;
       }
       const bagBox = e.target.closest('[data-bag-uid]');
@@ -747,9 +875,15 @@
         if (idx !== -1) {
           const item = state.bag.splice(idx, 1)[0];
           const prev = state.equipped[item.slot];
+          if (item.slot === 'paw') {
+            item.name = `Золотая Капибара ★${state.capyStars}`;
+          }
           state.equipped[item.slot] = item;
           if (prev) state.bag.push(prev);
-          sfx.capyBeam(); showToast(`⚡ Надето: ${item.name}`); saveState(); renderAll();
+          sfx.capyBeam();
+          showToast(`⚡ Надето: ${item.name} (Ур. ${item.level})`);
+          saveState();
+          renderAll();
         }
       }
     });
@@ -760,8 +894,16 @@
       sfx.fanfare(); showToast(`🔥 Переплавлено: +${fmt(gain)} 🪙`); saveState(); renderAll();
     });
     document.getElementById('btn-forge-equipped').addEventListener('click', () => {
-      ALL_SLOTS.forEach((s) => { state.equipped[s.id] = makeTopItem(s.id, state.equipped[s.id].level + 50, s.id === 'paw' ? 'capy' : 'divine'); });
-      state.capyStars += 1; sfx.fanfare(); showToast('⚒️ Все вещи и Золотая Капибара усилены на +50 уровней!'); saveState(); renderAll();
+      const hammerCost = 2000;
+      if (state.hammers < hammerCost) {
+        return showToast(`🔨 Нужно ${fmt(hammerCost)} молотов кузницы!`);
+      }
+      state.hammers -= hammerCost;
+      state.capyStars += 1;
+      ALL_SLOTS.forEach((s) => {
+        state.equipped[s.id] = makeTopItem(s.id, state.equipped[s.id].level + 50, s.id === 'paw' ? 'capy' : 'divine', state.capyStars);
+      });
+      sfx.fanfare(); showToast('⚒️ Все вещи и Золотая Капибара усилены на +50 Ур. (-2 000 🔨)!'); saveState(); renderAll();
     });
     document.getElementById('btn-gem-forge').addEventListener('click', () => {
       if (state.gems < 100) return showToast('Нужно 100 🟢');
@@ -798,24 +940,38 @@
     document.getElementById('btn-upgrade-capy').addEventListener('click', () => {
       if (state.gems < 250) return showToast('Нужно 250 🟢');
       state.gems -= 250; state.capyStars += 1;
-      state.equipped.paw = makeTopItem('paw', state.equipped.paw.level + 100, 'capy');
+      state.equipped.paw = makeTopItem('paw', state.equipped.paw.level + 100, 'capy', state.capyStars);
       sfx.capyBeam(); showToast(`🦫 Золотая Капибара пробуждена до ★${state.capyStars}!`); saveState(); renderAll();
     });
     document.getElementById('btn-buy-divine-chest').addEventListener('click', () => {
       if (state.coins < 50000) return showToast('Нужно 50K 🪙');
       state.coins -= 50000;
       const pick = ALL_SLOTS[Math.floor(Math.random() * ALL_SLOTS.length)];
-      const item = makeTopItem(pick.id, state.level + 100, pick.id === 'paw' ? 'capy' : 'divine');
+      const item = makeTopItem(pick.id, state.level + 100, pick.id === 'paw' ? 'capy' : 'divine', state.capyStars);
       state.bag.unshift(item); sfx.fanfare(); showToast(`👑 Выпал реликт: ${item.name} (Ур. ${item.level})!`); saveState(); renderAll();
     });
     document.getElementById('btn-buy-lvl-scroll').addEventListener('click', () => {
+      if (state.coins < 100000) return showToast('Нужно 100K 🪙');
+      state.coins -= 100000;
       state.level += 250;
-      ALL_SLOTS.forEach((s) => { state.equipped[s.id] = makeTopItem(s.id, state.level, s.id === 'paw' ? 'capy' : 'divine'); });
+      ALL_SLOTS.forEach((s) => { state.equipped[s.id] = makeTopItem(s.id, state.level, s.id === 'paw' ? 'capy' : 'divine', state.capyStars); });
       sfx.fanfare(); showToast(`⚡ Вы и все вещи теперь ${state.level} уровня!`); saveState(); renderAll();
     });
     document.getElementById('skills-tree-grid').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-up-skill]');
-      if (btn) { state.skills[btn.dataset.upSkill] = (state.skills[btn.dataset.upSkill] || 0) + 5; sfx.capyBeam(); saveState(); renderAll(); }
+      if (!btn) return;
+      const id = btn.dataset.upSkill;
+      const sk = SKILL_BRANCHES.find((x) => x.id === id);
+      if (!sk) return;
+      const rank = state.skills[id] || 0;
+      const cost = Math.round(sk.baseCost * (1 + rank * 0.04));
+      if (state.coins < cost) return showToast(`Нужно ${fmt(cost)} 🪙!`);
+      state.coins -= cost;
+      state.skills[id] = rank + 5;
+      sfx.capyBeam();
+      showToast(`🌿 ${sk.name}: Ранг ${state.skills[id]}!`);
+      saveState();
+      renderAll();
     });
     document.getElementById('btn-boost-all-skills').addEventListener('click', () => {
       SKILL_BRANCHES.forEach((s) => { state.skills[s.id] = (state.skills[s.id] || 0) + 25; });

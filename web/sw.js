@@ -1,4 +1,4 @@
-const CACHE_NAME = 'golden-capybara-arena-v2.1';
+const CACHE_NAME = 'golden-capybara-arena-v2.1.1';
 const ASSETS = [
   './',
   './index.html',

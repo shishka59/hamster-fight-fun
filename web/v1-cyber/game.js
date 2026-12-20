@@ -101,12 +101,19 @@
   }
 
   const state = (() => {
+    const base = createDefaultState();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? Object.assign(createDefaultState(), JSON.parse(raw)) : createDefaultState();
-    } catch (_) { return createDefaultState(); }
+      if (!raw) return base;
+      const parsed = JSON.parse(raw);
+      const merged = Object.assign({}, base, parsed);
+      merged.talents = Object.assign({}, base.talents, parsed.talents || {});
+      merged.equipped = Object.assign({}, base.equipped, parsed.equipped || {});
+      return merged;
+    } catch (_) { return base; }
   })();
   sfx.enabled = state.sound !== false;
+  let activeV1Tab = 'arena';
   function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {} }
 
   function getHeroStats() {
@@ -234,8 +241,9 @@
       document.getElementById('battle-banner').classList.remove('hidden');
       document.getElementById('banner-reward').textContent = `+${fmt(battle.bot.rewardCoins)} 🪙`;
       addLog(`🏆 ${battle.bot.name} повержен!`, 'win');
-      saveState(); refreshAllUI();
-      if (state.autoFight) battle.nextTimer = setTimeout(startNewBattle, 700);
+      saveState();
+      if (activeV1Tab === 'arena') refreshAllUI();
+      if (state.autoFight && activeV1Tab === 'arena') battle.nextTimer = setTimeout(startNewBattle, 700);
     }
   }
 
@@ -258,7 +266,7 @@
       if (battle.cooldowns[k] > 0.05) { el.classList.remove('hidden'); el.textContent = `${battle.cooldowns[k].toFixed(1)}с`; }
       else el.classList.add('hidden');
     });
-    if (battle.active) {
+    if (battle.active && activeV1Tab === 'arena') {
       battle.heroTurn -= dt;
       if (battle.heroTurn <= 0) { battle.heroTurn = 0.8; heroHit(1, false); }
       if (battle.active) { battle.botTurn -= dt; if (battle.botTurn <= 0) { battle.botTurn = 1.05; botHit(); } }
@@ -280,7 +288,9 @@
     document.getElementById('stat-max-hit').textContent = fmt(state.maxHit);
     document.getElementById('tower-floor-badge').textContent = `#${state.towerFloor}`;
     document.getElementById('btn-auto').textContent = state.autoFight ? '🤖 Авто: ВКЛ' : '🤖 Авто: ВЫКЛ';
+    document.getElementById('btn-auto').classList.toggle('active', state.autoFight);
     document.getElementById('btn-speed').textContent = `⏩ x${state.speed}`;
+    document.getElementById('sound-toggle').textContent = sfx.enabled ? '🔊' : '🔇';
 
     document.getElementById('fighter-stats-grid').innerHTML = [
       ['💥 Урон', fmt(h.atk)], ['❤️ Здоровье', fmt(h.maxHp)], ['🛡️ Броня', fmt(h.def)],
@@ -289,24 +299,93 @@
 
     document.getElementById('gear-slots-grid').innerHTML = SLOTS.map((s) => {
       const it = state.equipped[s.id];
-      return `<div class="gear-slot-card rarity-${it.rarity}"><div class="gear-left"><div class="gear-icon">${it.icon}</div><div class="gear-meta"><span class="gear-title text-${it.rarity}">${it.name}</span><span class="gear-sub">Ур. ${it.level}</span></div></div></div>`;
+      return `<div class="gear-slot-card rarity-${it.rarity}"><div class="gear-left"><div class="gear-icon">${it.icon}</div><div class="gear-meta"><span class="gear-title text-${it.rarity}">${it.name}</span><span class="gear-sub">Ур. ${it.level} · +${fmt(it.atk)} УРН</span></div></div><button class="item-btn" data-upgrade-slot="${s.id}" type="button">+Ур</button></div>`;
     }).join('');
 
     document.getElementById('inv-count').textContent = state.inventory.length;
-    document.getElementById('inventory-list').innerHTML = state.inventory.map((it) =>
-      `<div class="inv-item-card rarity-${it.rarity}"><div class="gear-left"><div class="gear-icon">${it.icon}</div><div class="gear-meta"><span class="gear-title text-${it.rarity}">${it.name}</span><span class="gear-sub">Ур. ${it.level}</span></div></div></div>`
-    ).join('');
+    document.getElementById('inventory-list').innerHTML = state.inventory.length
+      ? state.inventory.map((it) =>
+          `<div class="inv-item-card rarity-${it.rarity}"><div class="gear-left"><div class="gear-icon">${it.icon}</div><div class="gear-meta"><span class="gear-title text-${it.rarity}">${it.name} (${it.rarityLabel})</span><span class="gear-sub">Ур. ${it.level} · УРН ${fmt(it.atk)} · HP ${fmt(it.hp)}</span></div></div><button class="item-btn" data-equip-uid="${it.uid}" type="button">Надеть</button></div>`
+        ).join('')
+      : `<div class="inv-item-card"><span class="gear-sub">Инвентарь пуст — откройте контейнеры в Кузнице!</span></div>`;
 
     document.getElementById('talents-list').innerHTML = TALENTS.map((t) =>
-      `<div class="talent-card"><div class="talent-info"><div class="talent-emoji">${t.icon}</div><div class="talent-text"><h4>${t.name} · Ур. ${state.talents[t.id] || 0}</h4><p>${t.desc}</p></div></div><button class="item-btn" data-talent="${t.id}" type="button">+1</button></div>`
+      `<div class="talent-card"><div class="talent-info"><div class="talent-emoji">${t.icon}</div><div class="talent-text"><h4>${t.name} · Ур. ${state.talents[t.id] || 0}</h4><p>${t.desc}</p></div></div><button class="item-btn" data-talent="${t.id}" type="button">+1 (${fmt(t.baseCost)} 🪙)</button></div>`
     ).join('');
+
+    const dropsEl = document.getElementById('recent-drops-list');
+    if (dropsEl) {
+      dropsEl.innerHTML = (state.recentDrops && state.recentDrops.length)
+        ? state.recentDrops.map((it) =>
+            `<div class="inv-item-card rarity-${it.rarity}"><div class="gear-left"><div class="gear-icon">${it.icon}</div><div class="gear-meta"><span class="gear-title text-${it.rarity}">${it.name} · ${it.rarityLabel}</span><span class="gear-sub">Ур. ${it.level}</span></div></div></div>`
+          ).join('')
+        : `<div class="inv-item-card"><span class="gear-sub">Откройте контейнер выше, чтобы получить трофеи!</span></div>`;
+    }
   }
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      activeV1Tab = btn.dataset.tab;
+      if (activeV1Tab !== 'arena') clearTimeout(battle.nextTimer);
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
-      document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === `tab-${btn.dataset.tab}`));
+      document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === `tab-${activeV1Tab}`));
+      refreshAllUI();
+      if (activeV1Tab === 'arena' && state.autoFight && !battle.active) startNewBattle();
     });
+  });
+  document.getElementById('hud-level-btn').addEventListener('click', () => {
+    document.querySelector('.tab-btn[data-tab="fighter"]').click();
+  });
+  document.getElementById('sound-toggle').addEventListener('click', () => {
+    sfx.enabled = !sfx.enabled;
+    state.sound = sfx.enabled;
+    saveState();
+    refreshAllUI();
+  });
+  document.getElementById('tab-fighter').addEventListener('click', (e) => {
+    const eq = e.target.closest('[data-equip-uid]');
+    if (eq) {
+      const idx = state.inventory.findIndex((x) => x.uid === eq.dataset.equipUid);
+      if (idx !== -1) {
+        const it = state.inventory.splice(idx, 1)[0];
+        const prev = state.equipped[it.slot];
+        state.equipped[it.slot] = it;
+        if (prev) state.inventory.push(prev);
+        saveState(); refreshAllUI();
+      }
+      return;
+    }
+    const up = e.target.closest('[data-upgrade-slot]');
+    if (up) {
+      const slot = up.dataset.upgradeSlot;
+      const cur = state.equipped[slot];
+      if (!cur || state.coins < 15000) return showToast('Нужно 15K 🪙');
+      state.coins -= 15000;
+      state.equipped[slot] = generateItem(Math.max(cur.level + 25, state.level), cur.rarity, slot);
+      showToast(`⚡ ${cur.name} усилен!`);
+      saveState(); refreshAllUI();
+    }
+  });
+  document.getElementById('btn-equip-best').addEventListener('click', () => {
+    let swapped = 0;
+    SLOTS.forEach((s) => {
+      let bestIdx = -1, bestScore = state.equipped[s.id] ? state.equipped[s.id].score : -1;
+      state.inventory.forEach((it, idx) => { if (it.slot === s.id && it.score > bestScore) { bestScore = it.score; bestIdx = idx; } });
+      if (bestIdx !== -1) {
+        const chosen = state.inventory.splice(bestIdx, 1)[0];
+        if (state.equipped[s.id]) state.inventory.push(state.equipped[s.id]);
+        state.equipped[s.id] = chosen; swapped++;
+      }
+    });
+    showToast(swapped ? `⚡ Надето лучших вещей: ${swapped}` : 'Уже надето лучшее!');
+    saveState(); refreshAllUI();
+  });
+  document.getElementById('btn-salvage').addEventListener('click', () => {
+    if (!state.inventory.length) return showToast('Инвентарь уже пуст');
+    const gain = state.inventory.length * 18000;
+    state.inventory = []; state.coins += gain;
+    showToast(`🔨 Разобрано (+${fmt(gain)} 🪙)`);
+    saveState(); refreshAllUI();
   });
   document.querySelectorAll('.league-chip').forEach((c) => {
     c.addEventListener('click', () => {
@@ -323,11 +402,38 @@
   document.getElementById('btn-speed').addEventListener('click', () => { state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 4 : 1; refreshAllUI(); });
   document.querySelectorAll('[data-add-lvl]').forEach((b) => b.addEventListener('click', () => { state.level += Number(b.dataset.addLvl); showToast(`Уровень ${state.level}!`); saveState(); refreshAllUI(); }));
   document.getElementById('btn-max-all-skills').addEventListener('click', () => { TALENTS.forEach((t) => { state.talents[t.id] += 10; }); saveState(); refreshAllUI(); });
-  document.getElementById('talents-list').addEventListener('click', (e) => { const b = e.target.closest('[data-talent]'); if (b) { state.talents[b.dataset.talent]++; saveState(); refreshAllUI(); } });
-  document.getElementById('btn-free-supply').addEventListener('click', () => { state.coins += 1000000; state.gems += 2000; showToast('+1M 🪙!'); saveState(); refreshAllUI(); });
+  document.getElementById('talents-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-talent]');
+    if (!b) return;
+    const t = TALENTS.find((x) => x.id === b.dataset.talent);
+    if (!t || state.coins < t.baseCost) return showToast('Недостаточно монет 🪙');
+    state.coins -= t.baseCost;
+    state.talents[t.id] = (state.talents[t.id] || 0) + 1;
+    saveState(); refreshAllUI();
+  });
+  document.getElementById('btn-free-supply').addEventListener('click', () => { state.coins += 1000000; state.gems += 2000; showToast('+1M 🪙 и +2 000 💎!'); saveState(); refreshAllUI(); });
   document.querySelectorAll('[data-chest]').forEach((b) => b.addEventListener('click', () => {
-    const it = generateItem(state.level, 'titan');
-    state.inventory.unshift(it); showToast(`Выпал ${it.name}!`); saveState(); refreshAllUI();
+    const type = b.dataset.chest;
+    const count = Number(b.dataset.count) || 1;
+    if (type === 'titan') {
+      const gCost = count === 5 ? 700 : 150;
+      if (state.gems < gCost) return showToast('Недостаточно 💎');
+      state.gems -= gCost;
+    } else {
+      const cCost = (type === 'legend' ? 50000 : 5000) * count;
+      if (state.coins < cCost) return showToast('Недостаточно 🪙');
+      state.coins -= cCost;
+    }
+    const dropped = [];
+    for (let i = 0; i < count; i++) {
+      const rar = type === 'titan' ? 'titan' : type === 'legend' ? 'mythic' : 'epic';
+      const it = generateItem(state.level, rar);
+      dropped.push(it);
+      if (state.inventory.length < 24) state.inventory.unshift(it);
+    }
+    state.recentDrops = [...dropped, ...(state.recentDrops || [])].slice(0, 6);
+    showToast(`🎁 Получено предметов: ${count}!`);
+    saveState(); refreshAllUI();
   }));
 
   document.getElementById('hero-sprite').innerHTML = renderHeroSVG();
