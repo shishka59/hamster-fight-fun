@@ -428,6 +428,32 @@ button:active {
   filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5));
   transition: transform 0.12s ease, filter 0.12s ease;
 }
+.pet-companion svg,
+.knight-actor svg,
+.enemy-actor svg,
+.showcase-capy svg,
+.showcase-knight svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.quest-progress-card.ready {
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(253, 224, 71, 0.55);
+}
+
+.dock-btn.buff-off {
+  opacity: 0.65;
+  filter: grayscale(0.45);
+}
+
+.c-skill-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .knight-actor.attack { animation: none; transform: translateX(46px) scale(1.06) rotate(4deg); }
 .pet-companion.attack { animation: none; transform: translateX(32px) translateY(-10px) scale(1.14); filter: drop-shadow(0 0 16px #fde047); }
 .enemy-actor.attack { animation: none; transform: translateX(-46px) scale(1.06) rotate(-4deg); }
@@ -774,9 +800,7 @@ button:active {
   line-height: 1.3;
 }
 
-/* ==================== PORTRAIT & COMPACT MOBILE LAYOUT ==================== */
 @media (max-width: 720px), (orientation: portrait) and (max-width: 860px) {
-  /* 2-Row Compact Top Bar so Power + All 4 Currencies fit cleanly */
   .top-bar {
     flex-wrap: wrap;
     padding: calc(4px + var(--safe-top)) 10px 6px;
@@ -807,7 +831,6 @@ button:active {
     height: 27px;
   }
 
-  /* Lobby Portrait Layout: Full-width Duel HUD at top, compact side docks below it */
   .duel-hud {
     top: 7px;
     left: 8px;
@@ -855,7 +878,6 @@ button:active {
     display: none;
   }
 
-  /* Portrait Arena Characters & Skills */
   .characters-arena {
     gap: 12px;
     min-height: 128px;
@@ -914,7 +936,6 @@ button:active {
     letter-spacing: 0.3px;
   }
 
-  /* Inventory Portrait Layout */
   .forest-fireflies-bg {
     padding: 10px 10px 18px;
     gap: 8px;
@@ -981,7 +1002,6 @@ button:active {
     font-size: 10.5px;
   }
 
-  /* Clans, Market, Skills, Earn Portrait */
   .parchment-screen {
     padding: 10px 10px 18px;
     gap: 10px;
@@ -1042,7 +1062,6 @@ button:active {
     white-space: nowrap;
   }
 
-  /* Bottom 6-Tab Navigation Portrait */
   .bottom-nav {
     gap: 2px;
     padding: 4px 6px calc(4px + var(--safe-bottom)) 6px;
@@ -1110,7 +1129,6 @@ button:active {
     </header>
 
     <main class="viewport">
-
       <section id="tab-lobby" class="view active">
         <div class="courtyard-bg">
           <div class="castle-arch-svg" id="castle-scenery"></div>
@@ -1526,17 +1544,18 @@ button:active {
     { name: '[БОТ] Тёмный Сёгун', armor: '#3b0764', accent: '#e879f9', visor: '#f43f5e' }
   ];
 
-  function makeTopItem(slotId, level, rarity = 'divine') {
+  function makeTopItem(slotId, level, rarity = 'divine', starsOverride = null) {
     const slot = ALL_SLOTS.find((s) => s.id === slotId) || LEFT_SLOTS[0];
     const isCapy = slotId === 'paw';
     const mult = isCapy ? 9.5 : rarity === 'divine' ? 6.2 : 4.2;
     const atk = Math.round(level * 185 * mult);
     const hp = Math.round(level * 1250 * mult);
+    const starCount = starsOverride || Math.max(12, Math.floor(level / 85));
     return {
       uid: 'eq_' + slotId + '_' + Math.random().toString(36).slice(2, 8),
       slot: slotId,
       icon: slot.icon,
-      name: isCapy ? `Золотая Капибара ★${Math.max(12, Math.floor(level / 85))}` : slot.topName,
+      name: isCapy ? `Золотая Капибара ★${starCount}` : slot.topName,
       rarity: isCapy ? 'capy' : rarity,
       level,
       atk,
@@ -1587,19 +1606,31 @@ button:active {
   }
 
   const state = (() => {
+    const base = createInitialState();
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      return raw ? Object.assign(createInitialState(), JSON.parse(raw)) : createInitialState();
-    } catch (_) { return createInitialState(); }
+      if (!raw) return base;
+      const parsed = JSON.parse(raw);
+      const merged = Object.assign({}, base, parsed);
+      merged.skills = Object.assign({}, base.skills, parsed.skills || {});
+      merged.equipped = Object.assign({}, base.equipped, parsed.equipped || {});
+      if (merged.equipped.paw) {
+        merged.equipped.paw.name = `Золотая Капибара ★${merged.capyStars}`;
+      }
+      return merged;
+    } catch (_) {
+      return base;
+    }
   })();
   sfx.enabled = state.sound !== false;
+  let currentTab = 'lobby';
   function saveState() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {} }
 
   function computeHeroStats() {
     let eqAtk = 0, eqHp = 0;
     Object.values(state.equipped).forEach((it) => { if (it) { eqAtk += it.atk || 0; eqHp += it.hp || 0; } });
     const capyMult = 1 + state.capyStars * 0.25 + (state.skills.capyAura || 0) * 0.04;
-    const atkMult = (1 + (state.skills.mace || 0) * 0.06) * capyMult * (state.potionBuff ? 1.5 : 1);
+    const atkMult = (1 + (state.skills.mace || 0) * 0.06) * capyMult * (state.potionBuff ? 2.0 : 1.0);
     const hpMult = (1 + (state.skills.titanArmor || 0) * 0.07) * capyMult;
     const atk = Math.round((state.level * 620 + eqAtk) * atkMult);
     const maxHp = Math.round((state.level * 4400 + eqHp) * hpMult);
@@ -1706,72 +1737,125 @@ button:active {
     `;
   }
 
-  function renderKnightSVG() {
+  function svgUid(prefix) {
+    return prefix + '_' + Math.random().toString(36).slice(2, 8);
+  }
+
+  function renderKnightSVG(prefix = 'knight') {
+    const u = svgUid(prefix);
+    const helmId = `helmSteel_${u}`;
+    const bodyId = `armorPlate_${u}`;
+    const goldId = `sunGold_${u}`;
+    const capeId = `capeRed_${u}`;
     return `
-      <svg viewBox="0 0 180 190" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox="0 0 180 190" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <linearGradient id="helmSteel" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#e2e8f0"/><stop offset="50%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#475569"/>
+          <linearGradient id="${helmId}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f1f5f9"/>
+            <stop offset="48%" stop-color="#94a3b8"/>
+            <stop offset="100%" stop-color="#475569"/>
           </linearGradient>
-          <linearGradient id="sunGold" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/>
+          <linearGradient id="${bodyId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#cbd5e1"/>
+            <stop offset="55%" stop-color="#64748b"/>
+            <stop offset="100%" stop-color="#334155"/>
+          </linearGradient>
+          <linearGradient id="${goldId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="52%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+          <linearGradient id="${capeId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#dc2626"/>
+            <stop offset="100%" stop-color="#7f1d1d"/>
           </linearGradient>
         </defs>
-        <ellipse cx="86" cy="174" rx="46" ry="10" fill="rgba(0,0,0,0.32)"/>
-        <path d="M52,82 L34,154 Q84,166 118,148 L112,82 Z" fill="#991b1b" stroke="#fde047" stroke-width="2"/>
-        <rect x="56" y="148" width="22" height="22" rx="7" fill="#7c2d12" stroke="#fbbf24" stroke-width="2.2"/>
-        <rect x="92" y="148" width="22" height="22" rx="7" fill="#7c2d12" stroke="#fbbf24" stroke-width="2.2"/>
-        <rect x="48" y="84" width="74" height="66" rx="18" fill="url(#helmSteel)" stroke="#1e293b" stroke-width="2.8"/>
-        <path d="M54,102 Q85,112 116,102" stroke="#cbd5e1" stroke-width="2" fill="none"/>
-        <path d="M52,118 Q85,128 118,118" stroke="#cbd5e1" stroke-width="2" fill="none"/>
-        <line x1="54" y1="134" x2="114" y2="92" stroke="#92400e" stroke-width="8"/>
-        <circle cx="85" cy="113" r="6" fill="#fde047" stroke="#78350f" stroke-width="1.5"/>
-        <ellipse cx="46" cy="96" rx="16" ry="13" fill="url(#sunGold)" stroke="#451a03" stroke-width="2.2"/>
-        <ellipse cx="124" cy="96" rx="16" ry="13" fill="url(#sunGold)" stroke="#451a03" stroke-width="2.2"/>
-        <polygon points="66,24 75,10 85,20 95,10 104,24" fill="url(#sunGold)" stroke="#78350f" stroke-width="1.8"/>
-        <rect x="48" y="24" width="74" height="62" rx="14" fill="url(#helmSteel)" stroke="#1e293b" stroke-width="3"/>
-        <ellipse cx="85" cy="27" rx="35" ry="6" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
-        <path d="M58,44 L112,44 L112,53 L91,53 L91,76 L79,76 L79,53 L58,53 Z" fill="url(#sunGold)" stroke="#451a03" stroke-width="2"/>
-        <circle cx="44" cy="124" r="11" fill="#78350f" stroke="#fbbf24" stroke-width="2"/>
-        <circle cx="124" cy="124" r="11" fill="#78350f" stroke="#fbbf24" stroke-width="2"/>
-        <line x1="28" y1="132" x2="144" y2="124" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/>
-        <line x1="28" y1="132" x2="144" y2="124" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+        <ellipse cx="86" cy="174" rx="48" ry="10" fill="rgba(0,0,0,0.36)"/>
+        <path d="M50,82 L31,154 Q84,167 120,149 L114,82 Z" fill="url(#${capeId})" stroke="#fde047" stroke-width="2.2"/>
+        <rect x="55" y="147" width="23" height="23" rx="8" fill="#7c2d12" stroke="#fbbf24" stroke-width="2.2"/>
+        <rect x="92" y="147" width="23" height="23" rx="8" fill="#7c2d12" stroke="#fbbf24" stroke-width="2.2"/>
+        <ellipse cx="66.5" cy="154" rx="7" ry="3" fill="#b45309"/>
+        <ellipse cx="103.5" cy="154" rx="7" ry="3" fill="#b45309"/>
+        <rect x="47" y="83" width="76" height="67" rx="19" fill="url(#${bodyId})" stroke="#1e293b" stroke-width="3"/>
+        <path d="M53,99 Q69,107 85,99 Q101,107 117,99" stroke="#e2e8f0" stroke-width="2" fill="none"/>
+        <path d="M51,113 Q68,121 85,113 Q102,121 119,113" stroke="#e2e8f0" stroke-width="2" fill="none"/>
+        <path d="M53,127 Q69,135 85,127 Q101,135 117,127" stroke="#cbd5e1" stroke-width="2" fill="none"/>
+        <line x1="53" y1="136" x2="115" y2="91" stroke="#78350f" stroke-width="8.5" stroke-linecap="round"/>
+        <circle cx="85" cy="113" r="6.5" fill="url(#${goldId})" stroke="#451a03" stroke-width="1.8"/>
+        <ellipse cx="45" cy="96" rx="17" ry="13.5" fill="url(#${goldId})" stroke="#451a03" stroke-width="2.4"/>
+        <ellipse cx="125" cy="96" rx="17" ry="13.5" fill="url(#${goldId})" stroke="#451a03" stroke-width="2.4"/>
+        <polygon points="65,25 74,9 85,19 96,9 105,25" fill="url(#${goldId})" stroke="#78350f" stroke-width="2"/>
+        <rect x="47" y="24" width="76" height="63" rx="14" fill="url(#${helmId})" stroke="#1e293b" stroke-width="3"/>
+        <ellipse cx="85" cy="27" rx="35" ry="6" fill="#e2e8f0" stroke="#334155" stroke-width="2"/>
+        <circle cx="55" cy="36" r="2" fill="#334155"/>
+        <circle cx="115" cy="36" r="2" fill="#334155"/>
+        <circle cx="64" cy="68" r="1.8" fill="#1e293b"/>
+        <circle cx="70" cy="72" r="1.8" fill="#1e293b"/>
+        <circle cx="106" cy="68" r="1.8" fill="#1e293b"/>
+        <circle cx="100" cy="72" r="1.8" fill="#1e293b"/>
+        <path d="M57,43 L113,43 L113,54 L92,54 L92,77 L78,77 L78,54 L57,54 Z" fill="url(#${goldId})" stroke="#451a03" stroke-width="2.2"/>
+        <rect x="63" y="47" width="44" height="3.6" rx="1.8" fill="#1e1b4b"/>
+        <circle cx="43" cy="124" r="11" fill="#78350f" stroke="#fbbf24" stroke-width="2.2"/>
+        <circle cx="125" cy="124" r="11" fill="#78350f" stroke="#fbbf24" stroke-width="2.2"/>
+        <line x1="27" y1="132" x2="144" y2="124" stroke="#334155" stroke-width="7.5" stroke-linecap="round"/>
+        <line x1="27" y1="132" x2="144" y2="124" stroke="#f8fafc" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="34" y1="131.5" x2="136" y2="124.5" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>
         <g transform="translate(148, 123)">
           <polygon points="0,-28 7,-11 24,-20 13,-4 29,3 12,9 21,24 5,14 -2,29 -8,13 -24,21 -14,5 -28,-3 -12,-9 -20,-24 -5,-13"
-                   fill="url(#sunGold)" stroke="#78350f" stroke-width="2"/>
-          <circle cx="0" cy="0" r="9" fill="#fef9c3" stroke="#d97706" stroke-width="2"/>
+                   fill="url(#${goldId})" stroke="#78350f" stroke-width="2.2"/>
+          <circle cx="0" cy="0" r="10" fill="#fef9c3" stroke="#d97706" stroke-width="2.2"/>
+          <circle cx="-2" cy="-2" r="3.5" fill="#ffffff" opacity="0.85"/>
         </g>
       </svg>
     `;
   }
 
-  function renderGoldenCapybaraSVG() {
+  function renderGoldenCapybaraSVG(prefix = 'capy') {
+    const u = svgUid(prefix);
+    const auraId = `capyAura_${u}`;
+    const furId = `capyFur_${u}`;
+    const snoutId = `capySnout_${u}`;
     return `
-      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox="0 0 120 120" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <radialGradient id="capyAuraGrad" cx="50%" cy="55%" r="50%">
-            <stop offset="0%" stop-color="rgba(254, 240, 138, 0.75)"/><stop offset="100%" stop-color="rgba(245, 158, 11, 0)"/>
+          <radialGradient id="${auraId}" cx="50%" cy="55%" r="50%">
+            <stop offset="0%" stop-color="#fef08a" stop-opacity="0.72"/>
+            <stop offset="65%" stop-color="#f59e0b" stop-opacity="0.24"/>
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
           </radialGradient>
-          <linearGradient id="capyGoldFur" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#fef08a"/><stop offset="45%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#b45309"/>
+          <linearGradient id="${furId}" x1="0" y1="0" x2="0.8" y2="1">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="48%" stop-color="#fbbf24"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+          <linearGradient id="${snoutId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fcd34d"/>
+            <stop offset="100%" stop-color="#d97706"/>
           </linearGradient>
         </defs>
-        <circle cx="60" cy="64" r="52" fill="url(#capyAuraGrad)"/>
-        <ellipse cx="60" cy="104" rx="38" ry="8" fill="rgba(251, 191, 36, 0.45)"/>
-        <ellipse cx="54" cy="78" rx="34" ry="24" fill="url(#capyGoldFur)" stroke="#78350f" stroke-width="2.5"/>
-        <rect x="30" y="94" width="11" height="13" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
-        <rect x="46" y="96" width="11" height="13" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
-        <rect x="68" y="94" width="11" height="13" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
-        <rect x="52" y="38" width="48" height="36" rx="16" fill="url(#capyGoldFur)" stroke="#78350f" stroke-width="2.5"/>
-        <rect x="78" y="45" width="24" height="25" rx="10" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>
-        <circle cx="93" cy="53" r="2.3" fill="#451a03"/>
-        <path d="M86,63 Q92,67 97,63" stroke="#451a03" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-        <path d="M66,50 Q71,47 76,50" stroke="#291503" stroke-width="3" fill="none" stroke-linecap="round"/>
-        <ellipse cx="58" cy="40" rx="6" ry="7" fill="#b45309" stroke="#451a03" stroke-width="2"/>
-        <polygon points="58,36 62,20 70,29 77,17 84,29 91,20 94,36" fill="#fef08a" stroke="#92400e" stroke-width="2"/>
-        <circle cx="77" cy="27" r="3" fill="#ef4444"/>
+        <circle cx="60" cy="64" r="52" fill="url(#${auraId})"/>
+        <ellipse cx="58" cy="105" rx="38" ry="8" fill="rgba(251, 191, 36, 0.45)"/>
+        <rect x="28" y="93" width="12" height="14" rx="5.5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+        <rect x="44" y="95" width="12" height="14" rx="5.5" fill="#d97706" stroke="#451a03" stroke-width="2"/>
+        <rect x="64" y="95" width="12" height="14" rx="5.5" fill="#d97706" stroke="#451a03" stroke-width="2"/>
+        <rect x="78" y="92" width="11" height="13" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+        <ellipse cx="53" cy="77" rx="34" ry="24" fill="url(#${furId})" stroke="#78350f" stroke-width="2.6"/>
+        <ellipse cx="52" cy="83" rx="23" ry="12" fill="#fef9c3" opacity="0.38"/>
+        <rect x="51" y="38" width="49" height="36" rx="16" fill="url(#${furId})" stroke="#78350f" stroke-width="2.6"/>
+        <rect x="78" y="44" width="24" height="25" rx="10" fill="url(#${snoutId})" stroke="#78350f" stroke-width="2.2"/>
+        <circle cx="93" cy="52" r="2.4" fill="#451a03"/>
+        <path d="M86,62 Q92,66.5 97,62" stroke="#451a03" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+        <ellipse cx="70" cy="50" rx="4.2" ry="3.4" fill="#291503"/>
+        <circle cx="71.3" cy="49" r="1.2" fill="#ffffff"/>
+        <ellipse cx="73" cy="58" rx="4.5" ry="2.6" fill="#f97316" opacity="0.45"/>
+        <ellipse cx="57" cy="40" rx="6" ry="7.2" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+        <ellipse cx="57" cy="40" rx="3" ry="3.8" fill="#fde68a"/>
+        <polygon points="57,36 61,19 69,28 76,16 83,28 91,19 94,36" fill="#fef08a" stroke="#92400e" stroke-width="2.2"/>
+        <circle cx="76" cy="26" r="3.2" fill="#ef4444"/>
+        <circle cx="65" cy="29" r="2" fill="#38bdf8"/>
+        <circle cx="87" cy="29" r="2" fill="#38bdf8"/>
         <polygon points="18,40 21,46 27,49 21,52 18,58 15,52 9,49 15,46" fill="#fef9c3"/>
-        <polygon points="104,26 106,31 111,33 106,35 104,40 102,35 97,33 102,31" fill="#fef9c3"/>
+        <polygon points="105,24 107,29 112,31 107,33 105,38 103,33 98,31 103,29" fill="#fef9c3"/>
       </svg>
     `;
   }
@@ -1832,14 +1916,26 @@ button:active {
   }
 
   const MODES = ['АРЕНА', 'ТУРНИР', 'БОСС КЛАНА'];
-  const duel = { active: false, heroHp: 100, heroMaxHp: 100, bot: null, heroTimer: 0, capyTimer: 0, botTimer: 0, nextTimer: null };
+  const duel = {
+    active: false,
+    heroHp: 100,
+    heroMaxHp: 100,
+    bot: null,
+    heroTimer: 0,
+    capyTimer: 0,
+    botTimer: 0,
+    cd: { mace: 0, capy: 0, aegis: 0 },
+    nextTimer: null
+  };
 
   function spawnFloat(text, xPct, cls = '') {
+    if (currentTab !== 'lobby') return;
     const layer = document.getElementById('float-layer');
     const el = document.createElement('div');
     el.className = `dmg-pop ${cls}`;
     el.textContent = text;
-    el.style.left = `${xPct + (Math.random() - 0.5) * 8}%`;
+    const clampedX = Math.max(22, Math.min(76, xPct + (Math.random() - 0.5) * 8));
+    el.style.left = `${clampedX}%`;
     el.style.top = `${36 + Math.random() * 18}%`;
     layer.appendChild(el);
     setTimeout(() => el.remove(), 780);
@@ -1938,21 +2034,64 @@ button:active {
     state.questWins = Math.min(10, state.questWins + 1);
     if (state.wins % 3 === 0) state.level += 1;
 
-    showToast(`🏆 ПОБЕДА! +${fmt(coinsWon)} 🪙 · +${duel.bot.rewardTrophies} 🏆`);
+    if (currentTab === 'lobby') {
+      showToast(`🏆 ПОБЕДА! +${fmt(coinsWon)} 🪙 · +${duel.bot.rewardTrophies} 🏆`);
+    }
     document.getElementById('battle-btn-text').textContent = '⚔️ СЛЕДУЮЩИЙ БОТ';
-    saveState(); renderAll();
-    if (state.autoBattle) duel.nextTimer = setTimeout(() => startDuel(false), 900);
+    saveState();
+    renderHUD();
+    if (currentTab === 'clans') renderClans();
+    if (state.autoBattle && currentTab === 'lobby') {
+      duel.nextTimer = setTimeout(() => {
+        if (currentTab === 'lobby' && state.autoBattle) startDuel(false);
+      }, 900);
+    }
+  }
+
+  function updateSkillButtonsUI() {
+    const defs = [
+      ['sk-sunmace', 'mace', '☀️ Удар Солнца'],
+      ['sk-capybeam', 'capy', '🦫 Луч Капибары'],
+      ['sk-aegis', 'aegis', '🛡️ Щит Титана']
+    ];
+    defs.forEach(([id, key, label]) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      const rem = duel.cd[key];
+      if (rem > 0.05) {
+        btn.disabled = true;
+        btn.textContent = `${label} (${rem.toFixed(1)}с)`;
+      } else {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    });
   }
 
   let prevNow = performance.now();
   function combatLoop(now) {
-    const dt = Math.min(0.1, (now - prevNow) / 1000) * 2.0;
+    const rawDt = Math.min(0.1, (now - prevNow) / 1000);
     prevNow = now;
-    if (duel.active && duel.bot) {
-      duel.heroTimer -= dt;
-      if (duel.heroTimer <= 0) { duel.heroTimer = 0.85; knightStrike(1.0, false); }
-      if (duel.active) { duel.capyTimer -= dt; if (duel.capyTimer <= 0) { duel.capyTimer = 1.65; capybaraStrike(); } }
-      if (duel.active) { duel.botTimer -= dt; if (duel.botTimer <= 0) { duel.botTimer = 1.15; enemyStrike(); } }
+
+    if (currentTab === 'lobby') {
+      const hasteMult = 1 + Math.min(1.5, (state.skills.haste || 0) * 0.005);
+      const dt = rawDt * 1.8 * hasteMult;
+
+      let cdDirty = false;
+      ['mace', 'capy', 'aegis'].forEach((k) => {
+        if (duel.cd[k] > 0) {
+          duel.cd[k] = Math.max(0, duel.cd[k] - rawDt * hasteMult);
+          cdDirty = true;
+        }
+      });
+      if (cdDirty) updateSkillButtonsUI();
+
+      if (duel.active && duel.bot) {
+        duel.heroTimer -= dt;
+        if (duel.heroTimer <= 0) { duel.heroTimer = 0.9; knightStrike(1.0, false); }
+        if (duel.active) { duel.capyTimer -= dt; if (duel.capyTimer <= 0) { duel.capyTimer = 1.75; capybaraStrike(); } }
+        if (duel.active) { duel.botTimer -= rawDt * 1.6; if (duel.botTimer <= 0) { duel.botTimer = 1.15; enemyStrike(); } }
+      }
     }
     requestAnimationFrame(combatLoop);
   }
@@ -2021,12 +2160,16 @@ button:active {
   }
 
   function renderSkillsAndEarn() {
-    document.getElementById('skills-tree-grid').innerHTML = SKILL_BRANCHES.map((sk) => `
-      <div class="skill-node-card">
-        <div><div class="shop-ico">${sk.icon}</div><h4>${sk.name} · Ранг ${state.skills[sk.id] || 0}</h4><p>${sk.desc}</p></div>
-        <button class="gold-cta-btn full" data-up-skill="${sk.id}" type="button">Усилить +5 · ${fmt(sk.baseCost)} 🪙</button>
-      </div>
-    `).join('');
+    document.getElementById('skills-tree-grid').innerHTML = SKILL_BRANCHES.map((sk) => {
+      const rank = state.skills[sk.id] || 0;
+      const cost = Math.round(sk.baseCost * (1 + rank * 0.04));
+      return `
+        <div class="skill-node-card">
+          <div><div class="shop-ico">${sk.icon}</div><h4>${sk.name} · Ранг ${rank}</h4><p>${sk.desc}</p></div>
+          <button class="gold-cta-btn full" data-up-skill="${sk.id}" type="button">Усилить +5 · ${fmt(cost)} 🪙</button>
+        </div>
+      `;
+    }).join('');
 
     document.getElementById('earn-cards-grid').innerHTML = `
       <div class="shop-card">
@@ -2054,8 +2197,11 @@ button:active {
     document.getElementById('hud-coins').textContent = fmt(state.coins);
     document.getElementById('sound-toggle').textContent = sfx.enabled ? '🔊' : '🔇';
     document.getElementById('lobby-trophies').textContent = `🏆 ${fmt(state.trophies)}`;
-    document.getElementById('quest-counter').textContent = `${state.questWins}/10`;
+    document.getElementById('quest-counter').textContent =
+      state.questWins >= 10 ? 'ЗАБРАТЬ!' : `${state.questWins}/10`;
     document.getElementById('quest-bar-fill').style.width = `${(state.questWins / 10) * 100}%`;
+    document.getElementById('quest-card').classList.toggle('ready', state.questWins >= 10);
+    document.getElementById('btn-potion-buff').classList.toggle('buff-off', !state.potionBuff);
     document.getElementById('mode-label').textContent = MODES[state.modeIndex];
     document.getElementById('auto-label').textContent = state.autoBattle ? 'ВКЛ · x2' : 'ВЫКЛ';
     document.getElementById('btn-auto').classList.toggle('active', state.autoBattle);
@@ -2065,9 +2211,20 @@ button:active {
 
   function switchTab(tabId) {
     haptic('light');
+    currentTab = tabId;
+    if (tabId !== 'lobby') {
+      clearTimeout(duel.nextTimer);
+    }
     document.querySelectorAll('.nav-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `tab-${tabId}`));
-    if (tabId === 'lobby') resizeSnow();
+    if (tabId === 'lobby') {
+      resizeSnow();
+      if (state.autoBattle && !duel.active) {
+        duel.nextTimer = setTimeout(() => startDuel(state.modeIndex === 2), 350);
+      }
+    } else {
+      renderAll();
+    }
   }
 
   function bindEvents() {
@@ -2082,26 +2239,68 @@ button:active {
     document.getElementById('btn-tournament').addEventListener('click', () => { state.modeIndex = 1; renderHUD(); startDuel(false); });
     document.getElementById('btn-clan-boss').addEventListener('click', () => { state.modeIndex = 2; renderHUD(); startDuel(true); });
     document.getElementById('btn-special-gift').addEventListener('click', () => { state.level += 100; state.coins += 2000000; sfx.fanfare(); showToast(`🎁 +100 Уровней (Ур. ${state.level}) и +2M 🪙!`); saveState(); renderAll(); });
-    document.getElementById('btn-potion-buff').addEventListener('click', () => { state.potionBuff = true; sfx.capyBeam(); showToast('🧪 Эликсир Титана активен: урон x1.5!'); renderAll(); });
+    document.getElementById('btn-potion-buff').addEventListener('click', () => {
+      state.potionBuff = !state.potionBuff;
+      sfx.capyBeam();
+      showToast(state.potionBuff ? '🧪 Эликсир Титана ВКЛ: урон x2!' : '🧪 Эликсир Титана ВЫКЛ');
+      saveState();
+      renderAll();
+    });
     document.getElementById('btn-go-forge').addEventListener('click', () => switchTab('inventory'));
     document.getElementById('btn-go-mining').addEventListener('click', () => switchTab('earn'));
     document.getElementById('btn-go-inv').addEventListener('click', () => switchTab('inventory'));
-    document.getElementById('btn-battle').addEventListener('click', () => startDuel(false));
+    document.getElementById('btn-battle').addEventListener('click', () => startDuel(state.modeIndex === 2));
     document.getElementById('btn-mode').addEventListener('click', () => { state.modeIndex = (state.modeIndex + 1) % MODES.length; saveState(); renderHUD(); startDuel(state.modeIndex === 2); });
-    document.getElementById('btn-auto').addEventListener('click', () => { state.autoBattle = !state.autoBattle; saveState(); renderHUD(); if (state.autoBattle && !duel.active) startDuel(false); });
-    document.getElementById('sk-sunmace').addEventListener('click', () => knightStrike(2.8, true));
-    document.getElementById('sk-capybeam').addEventListener('click', () => capybaraStrike());
-    document.getElementById('sk-aegis').addEventListener('click', () => { if (duel.active) { duel.heroHp = duel.heroMaxHp; sfx.capyBeam(); syncDuelBars(); showToast('🛡️ Здоровье полностью восстановлено!'); } });
-    document.getElementById('quest-card').addEventListener('click', () => { state.gems += 2500; state.questWins = 0; sfx.fanfare(); showToast('🟢 +2 500 изумрудов за квест!'); saveState(); renderAll(); });
+    document.getElementById('btn-auto').addEventListener('click', () => { state.autoBattle = !state.autoBattle; saveState(); renderHUD(); if (state.autoBattle && !duel.active) startDuel(state.modeIndex === 2); });
+    document.getElementById('sk-sunmace').addEventListener('click', () => {
+      if (!duel.active || duel.cd.mace > 0) return;
+      duel.cd.mace = 3.5;
+      updateSkillButtonsUI();
+      knightStrike(2.8, true);
+    });
+    document.getElementById('sk-capybeam').addEventListener('click', () => {
+      if (!duel.active || duel.cd.capy > 0) return;
+      duel.cd.capy = 4.5;
+      updateSkillButtonsUI();
+      capybaraStrike();
+    });
+    document.getElementById('sk-aegis').addEventListener('click', () => {
+      if (!duel.active || duel.cd.aegis > 0) return;
+      duel.cd.aegis = 6.0;
+      updateSkillButtonsUI();
+      duel.heroHp = duel.heroMaxHp;
+      sfx.capyBeam();
+      syncDuelBars();
+      showToast('🛡️ Здоровье полностью восстановлено!');
+    });
+    document.getElementById('quest-card').addEventListener('click', () => {
+      if (state.questWins < 10) {
+        return showToast(`⚔️ Победите ещё ${10 - state.questWins} ботов, чтобы забрать +2 500 🟢!`);
+      }
+      state.gems += 2500;
+      state.questWins = 0;
+      sfx.fanfare();
+      showToast('🟢 +2 500 изумрудов за ежедневный квест!');
+      saveState();
+      renderAll();
+    });
 
     document.getElementById('tab-inventory').addEventListener('click', (e) => {
       const slotBox = e.target.closest('[data-slot]');
       if (slotBox) {
+        const hammerCost = 250;
+        if (state.hammers < hammerCost) {
+          return showToast(`🔨 Нужно ${hammerCost} молотов кузницы (добудьте во вкладке «Добыча»)!`);
+        }
+        state.hammers -= hammerCost;
         const slotId = slotBox.dataset.slot;
-        const newLvl = (state.equipped[slotId] ? state.equipped[slotId].level : state.level) + 25;
-        state.equipped[slotId] = makeTopItem(slotId, newLvl, slotId === 'paw' ? 'capy' : 'divine');
         if (slotId === 'paw') state.capyStars += 1;
-        sfx.capyBeam(); showToast(`✨ ${state.equipped[slotId].name} прокачан до Ур. ${newLvl}!`); saveState(); renderAll();
+        const newLvl = (state.equipped[slotId] ? state.equipped[slotId].level : state.level) + 25;
+        state.equipped[slotId] = makeTopItem(slotId, newLvl, slotId === 'paw' ? 'capy' : 'divine', state.capyStars);
+        sfx.capyBeam();
+        showToast(`✨ ${state.equipped[slotId].name} прокачан до Ур. ${newLvl} (-${hammerCost} 🔨)!`);
+        saveState();
+        renderAll();
         return;
       }
       const bagBox = e.target.closest('[data-bag-uid]');
@@ -2110,9 +2309,15 @@ button:active {
         if (idx !== -1) {
           const item = state.bag.splice(idx, 1)[0];
           const prev = state.equipped[item.slot];
+          if (item.slot === 'paw') {
+            item.name = `Золотая Капибара ★${state.capyStars}`;
+          }
           state.equipped[item.slot] = item;
           if (prev) state.bag.push(prev);
-          sfx.capyBeam(); showToast(`⚡ Надето: ${item.name}`); saveState(); renderAll();
+          sfx.capyBeam();
+          showToast(`⚡ Надето: ${item.name} (Ур. ${item.level})`);
+          saveState();
+          renderAll();
         }
       }
     });
@@ -2123,8 +2328,16 @@ button:active {
       sfx.fanfare(); showToast(`🔥 Переплавлено: +${fmt(gain)} 🪙`); saveState(); renderAll();
     });
     document.getElementById('btn-forge-equipped').addEventListener('click', () => {
-      ALL_SLOTS.forEach((s) => { state.equipped[s.id] = makeTopItem(s.id, state.equipped[s.id].level + 50, s.id === 'paw' ? 'capy' : 'divine'); });
-      state.capyStars += 1; sfx.fanfare(); showToast('⚒️ Все вещи и Золотая Капибара усилены на +50 уровней!'); saveState(); renderAll();
+      const hammerCost = 2000;
+      if (state.hammers < hammerCost) {
+        return showToast(`🔨 Нужно ${fmt(hammerCost)} молотов кузницы!`);
+      }
+      state.hammers -= hammerCost;
+      state.capyStars += 1;
+      ALL_SLOTS.forEach((s) => {
+        state.equipped[s.id] = makeTopItem(s.id, state.equipped[s.id].level + 50, s.id === 'paw' ? 'capy' : 'divine', state.capyStars);
+      });
+      sfx.fanfare(); showToast('⚒️ Все вещи и Золотая Капибара усилены на +50 Ур. (-2 000 🔨)!'); saveState(); renderAll();
     });
     document.getElementById('btn-gem-forge').addEventListener('click', () => {
       if (state.gems < 100) return showToast('Нужно 100 🟢');
@@ -2161,24 +2374,38 @@ button:active {
     document.getElementById('btn-upgrade-capy').addEventListener('click', () => {
       if (state.gems < 250) return showToast('Нужно 250 🟢');
       state.gems -= 250; state.capyStars += 1;
-      state.equipped.paw = makeTopItem('paw', state.equipped.paw.level + 100, 'capy');
+      state.equipped.paw = makeTopItem('paw', state.equipped.paw.level + 100, 'capy', state.capyStars);
       sfx.capyBeam(); showToast(`🦫 Золотая Капибара пробуждена до ★${state.capyStars}!`); saveState(); renderAll();
     });
     document.getElementById('btn-buy-divine-chest').addEventListener('click', () => {
       if (state.coins < 50000) return showToast('Нужно 50K 🪙');
       state.coins -= 50000;
       const pick = ALL_SLOTS[Math.floor(Math.random() * ALL_SLOTS.length)];
-      const item = makeTopItem(pick.id, state.level + 100, pick.id === 'paw' ? 'capy' : 'divine');
+      const item = makeTopItem(pick.id, state.level + 100, pick.id === 'paw' ? 'capy' : 'divine', state.capyStars);
       state.bag.unshift(item); sfx.fanfare(); showToast(`👑 Выпал реликт: ${item.name} (Ур. ${item.level})!`); saveState(); renderAll();
     });
     document.getElementById('btn-buy-lvl-scroll').addEventListener('click', () => {
+      if (state.coins < 100000) return showToast('Нужно 100K 🪙');
+      state.coins -= 100000;
       state.level += 250;
-      ALL_SLOTS.forEach((s) => { state.equipped[s.id] = makeTopItem(s.id, state.level, s.id === 'paw' ? 'capy' : 'divine'); });
+      ALL_SLOTS.forEach((s) => { state.equipped[s.id] = makeTopItem(s.id, state.level, s.id === 'paw' ? 'capy' : 'divine', state.capyStars); });
       sfx.fanfare(); showToast(`⚡ Вы и все вещи теперь ${state.level} уровня!`); saveState(); renderAll();
     });
     document.getElementById('skills-tree-grid').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-up-skill]');
-      if (btn) { state.skills[btn.dataset.upSkill] = (state.skills[btn.dataset.upSkill] || 0) + 5; sfx.capyBeam(); saveState(); renderAll(); }
+      if (!btn) return;
+      const id = btn.dataset.upSkill;
+      const sk = SKILL_BRANCHES.find((x) => x.id === id);
+      if (!sk) return;
+      const rank = state.skills[id] || 0;
+      const cost = Math.round(sk.baseCost * (1 + rank * 0.04));
+      if (state.coins < cost) return showToast(`Нужно ${fmt(cost)} 🪙!`);
+      state.coins -= cost;
+      state.skills[id] = rank + 5;
+      sfx.capyBeam();
+      showToast(`🌿 ${sk.name}: Ранг ${state.skills[id]}!`);
+      saveState();
+      renderAll();
     });
     document.getElementById('btn-boost-all-skills').addEventListener('click', () => {
       SKILL_BRANCHES.forEach((s) => { state.skills[s.id] = (state.skills[s.id] || 0) + 25; });
@@ -2195,10 +2422,10 @@ button:active {
 
   function init() {
     document.getElementById('castle-scenery').innerHTML = renderCastleScenerySVG();
-    document.getElementById('lobby-knight').innerHTML = renderKnightSVG();
-    document.getElementById('lobby-capybara').innerHTML = renderGoldenCapybaraSVG();
-    document.getElementById('inv-knight-preview').innerHTML = renderKnightSVG();
-    document.getElementById('inv-capybara-preview').innerHTML = renderGoldenCapybaraSVG();
+    document.getElementById('lobby-knight').innerHTML = renderKnightSVG('lobby_k');
+    document.getElementById('lobby-capybara').innerHTML = renderGoldenCapybaraSVG('lobby_c');
+    document.getElementById('inv-knight-preview').innerHTML = renderKnightSVG('inv_k');
+    document.getElementById('inv-capybara-preview').innerHTML = renderGoldenCapybaraSVG('inv_c');
     bindEvents(); renderAll(); resizeSnow();
     requestAnimationFrame(tickSnow);
     requestAnimationFrame(combatLoop);

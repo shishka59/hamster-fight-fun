@@ -301,14 +301,12 @@
     `;
   }
 
-  let svgUidCounter = 0;
-  function nextSvgUid(prefix = 'svg') {
-    svgUidCounter += 1;
-    return `${prefix}_${svgUidCounter}`;
+  function svgUid(prefix) {
+    return prefix + '_' + Math.random().toString(36).slice(2, 8);
   }
 
   function renderKnightSVG(prefix = 'knight') {
-    const u = nextSvgUid(prefix);
+    const u = svgUid(prefix);
     const helmId = `helmSteel_${u}`;
     const bodyId = `armorPlate_${u}`;
     const goldId = `sunGold_${u}`;
@@ -377,7 +375,7 @@
   }
 
   function renderGoldenCapybaraSVG(prefix = 'capy') {
-    const u = nextSvgUid(prefix);
+    const u = svgUid(prefix);
     const auraId = `capyAura_${u}`;
     const furId = `capyFur_${u}`;
     const snoutId = `capySnout_${u}`;
